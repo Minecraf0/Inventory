@@ -1,0 +1,1975 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inventory</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-canvas: #EEF0F3;
+      --bg-card: #FFFFFF;
+      --tint-steel: #B8C8D2;
+      --ink-primary: #161617;
+      --ink-secondary: #5E5C5E;
+      --ink-muted: #A2A4A9;
+      --accent-plum: #432D31;
+      --accent-stone: #7B7A74;
+      --accent-ember: #BE4322;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-canvas);
+      color: var(--ink-primary);
+      margin: 0;
+      min-height: 100vh;
+    }
+
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #C9CFD6;
+      border-radius: 9999px;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    .shelf-card {
+      background: #FFFFFF;
+      border: 1px solid #E2E6EC;
+      border-radius: 18px;
+      box-shadow: 0 2px 10px rgba(22, 22, 23, 0.03);
+      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+    .shelf-card:hover {
+      box-shadow: 0 8px 24px rgba(22, 22, 23, 0.06);
+      border-color: #CBD3DC;
+    }
+
+    .nav-pill {
+      transition: all 0.15s ease;
+    }
+    .nav-pill.active {
+      background-color: #161617;
+      color: #FFFFFF;
+    }
+    .nav-pill:not(.active):hover {
+      background-color: #E3E7EC;
+    }
+
+    .qty-btn {
+      transition: transform 0.1s ease, background-color 0.15s ease;
+    }
+    .qty-btn:active {
+      transform: scale(0.92);
+    }
+
+    /* Hide native color input chrome while keeping it clickable */
+    .color-dot-input {
+      -webkit-appearance: none;
+      -moz-appearance: none;
+      appearance: none;
+      border: none;
+      padding: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+    .color-dot-input::-webkit-color-swatch-wrapper {
+      padding: 0;
+    }
+    .color-dot-input::-webkit-color-swatch {
+      border: 2px solid #FFFFFF;
+      border-radius: 9999px;
+      box-shadow: 0 0 0 1px rgba(22, 22, 23, 0.22);
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-[#161617] selection:text-white">
+
+  <div class="min-h-screen flex flex-col lg:flex-row">
+
+    <!-- Desktop Sidebar (ShelfOps Style) -->
+    <aside class="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 bg-white border-r border-[#E2E6EC] z-30">
+      <!-- Brand Header -->
+      <div class="px-5 py-5 flex items-center gap-3 border-b border-[#EEF0F3]">
+        <div class="w-9 h-9 rounded-xl bg-[#161617] text-white flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3a9 9 0 0 0-9 9v3a2 2 0 0 0 2 2h2v-4H5.2A7 7 0 0 1 12 5a7 7 0 0 1 6.8 8H17v4h2a2 2 0 0 0 2-2v-3a9 9 0 0 0-9-9Z"/>
+            <path d="M9 17v1a3 3 0 0 0 6 0v-1"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="text-sm font-bold tracking-tight text-[#161617] truncate">Inventory</div>
+          <div class="text-[11px] font-medium text-[#7B7A74] truncate">Personal Stock Control</div>
+        </div>
+      </div>
+
+      <!-- Navigation -->
+      <nav class="flex-1 px-3 py-4 space-y-6 overflow-y-auto">
+        <div>
+          <div class="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-[#A2A4A9]">Workspace</div>
+          <div class="space-y-1">
+            <button type="button" data-nav="all" class="nav-pill active w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium">
+              <span class="flex items-center gap-2.5">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                All Inventory
+              </span>
+              <span id="count-all" class="text-xs px-2 py-0.5 rounded-full bg-white/15 font-semibold">0</span>
+            </button>
+            <button type="button" data-nav="top-sold" class="nav-pill w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-[#5E5C5E]">
+              <span class="flex items-center gap-2.5">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+                Top Sold
+              </span>
+              <span id="count-top-sold" class="text-xs px-2 py-0.5 rounded-full bg-[#EEF0F3] text-[#161617] font-semibold">0</span>
+            </button>
+            <button type="button" data-nav="on-the-way" class="nav-pill w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-[#5E5C5E]">
+              <span class="flex items-center gap-2.5">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 17h4V5H2v12h3"/><path d="M20 17h2v-3.34a4 4 0 0 0-1.17-2.83L19 9h-5v8h1"/><circle cx="7.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>
+                On the Way
+              </span>
+              <span id="count-on-the-way" class="text-xs px-2 py-0.5 rounded-full bg-[#BE4322]/10 text-[#BE4322] font-semibold">0</span>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <div class="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-[#A2A4A9]">Sections</div>
+          <div class="space-y-1">
+            <button type="button" data-nav="Helmets" class="nav-pill w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-[#5E5C5E]">
+              <span class="flex items-center gap-2.5">
+                <span class="w-2 h-2 rounded-full bg-[#161617]"></span>
+                Helmets
+              </span>
+              <span id="count-Helmets" class="text-xs text-[#7B7A74] font-semibold">0</span>
+            </button>
+            <button type="button" data-nav="Jackets" class="nav-pill w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-[#5E5C5E]">
+              <span class="flex items-center gap-2.5">
+                <span class="w-2 h-2 rounded-full bg-[#432D31]"></span>
+                Jackets
+              </span>
+              <span id="count-Jackets" class="text-xs text-[#7B7A74] font-semibold">0</span>
+            </button>
+            <button type="button" data-nav="Gloves" class="nav-pill w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-[#5E5C5E]">
+              <span class="flex items-center gap-2.5">
+                <span class="w-2 h-2 rounded-full bg-[#BE4322]"></span>
+                Gloves
+              </span>
+              <span id="count-Gloves" class="text-xs text-[#7B7A74] font-semibold">0</span>
+            </button>
+            <button type="button" data-nav="Boots" class="nav-pill w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-[#5E5C5E]">
+              <span class="flex items-center gap-2.5">
+                <span class="w-2 h-2 rounded-full bg-[#7B7A74]"></span>
+                Boots
+              </span>
+              <span id="count-Boots" class="text-xs text-[#7B7A74] font-semibold">0</span>
+            </button>
+            <button type="button" data-nav="Other Accessories" class="nav-pill w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-[#5E5C5E]">
+              <span class="flex items-center gap-2.5">
+                <span class="w-2 h-2 rounded-full bg-[#B8C8D2]"></span>
+                Other Accessories
+              </span>
+              <span id="count-Other Accessories" class="text-xs text-[#7B7A74] font-semibold">0</span>
+            </button>
+          </div>
+        </div>
+      </nav>
+
+      <!-- Backup / Data Controls -->
+      <div class="p-4 border-t border-[#EEF0F3] space-y-2">
+        <button type="button" id="btn-sidebar-drive" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DDE2E8] hover:border-[#161617] text-xs font-semibold text-[#161617] flex items-center justify-center gap-2 transition-colors">
+          <span id="sidebar-drive-dot" class="w-2 h-2 rounded-full bg-[#A2A4A9]"></span>
+          Google Drive Sync
+        </button>
+        <div class="flex gap-2">
+          <button type="button" id="btn-export-data" class="flex-1 px-3 py-2 rounded-xl bg-[#EEF0F3] hover:bg-[#E2E6EC] text-xs font-semibold text-[#161617] transition-colors">
+            Export Backup
+          </button>
+          <button type="button" id="btn-import-trigger" class="flex-1 px-3 py-2 rounded-xl bg-[#EEF0F3] hover:bg-[#E2E6EC] text-xs font-semibold text-[#161617] transition-colors">
+            Import
+          </button>
+          <input type="file" id="input-import-file" accept=".json,application/json" class="hidden" />
+        </div>
+        <div class="text-[11px] text-[#A2A4A9] text-center">Saved locally on this device</div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="flex-1 lg:pl-64 flex flex-col min-w-0">
+
+      <!-- Top Bar (Sticky Search + Quick Add) -->
+      <header class="sticky top-0 z-20 bg-[#EEF0F3]/90 backdrop-blur-md border-b border-[#DDE2E8]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-col gap-3">
+          <div class="flex items-center gap-3">
+            <!-- Mobile Brand Icon -->
+            <div class="lg:hidden w-9 h-9 rounded-xl bg-[#161617] text-white flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a9 9 0 0 0-9 9v3a2 2 0 0 0 2 2h2v-4H5.2A7 7 0 0 1 12 5a7 7 0 0 1 6.8 8H17v4h2a2 2 0 0 0 2-2v-3a9 9 0 0 0-9-9Z"/><path d="M9 17v1a3 3 0 0 0 6 0v-1"/></svg>
+            </div>
+
+            <!-- Global Search Bar -->
+            <div class="relative flex-1">
+              <svg class="w-4 h-4 text-[#7B7A74] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+              </svg>
+              <input
+                type="text"
+                id="global-search"
+                placeholder="Search across all sections (helmet, jacket, color, size 5XL, brand...)"
+                class="w-full pl-10 pr-9 py-2.5 bg-white border border-[#DDE2E8] focus:border-[#161617] focus:outline-none rounded-xl text-sm text-[#161617] placeholder:text-[#A2A4A9] shadow-sm transition-colors"
+              />
+              <button type="button" id="btn-clear-search" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[#EEF0F3] hover:bg-[#DDE2E8] text-[#5E5C5E] flex items-center justify-center text-xs font-bold">
+                ✕
+              </button>
+            </div>
+
+            <!-- Quick Add Buttons -->
+            <button type="button" id="btn-header-drive" title="Google Drive Sync" class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-white border border-[#DDE2E8] hover:border-[#161617] text-xs font-semibold text-[#161617] shrink-0 transition-colors">
+              <span id="header-drive-dot" class="w-2 h-2 rounded-full bg-[#A2A4A9] shrink-0"></span>
+              <span class="hidden md:inline">Drive Sync</span>
+              <svg class="w-4 h-4 text-[#5E5C5E]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+            </button>
+
+            <button type="button" id="btn-open-add-transit" class="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white border border-[#DDE2E8] hover:border-[#161617] text-sm font-semibold text-[#161617] shrink-0 transition-colors">
+              <svg class="w-4 h-4 text-[#BE4322]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 17h4V5H2v12h3"/><path d="M20 17h2v-3.34a4 4 0 0 0-1.17-2.83L19 9h-5v8h1"/><circle cx="7.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>
+              <span>+ On the Way</span>
+            </button>
+
+            <button type="button" id="btn-open-add-item" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#161617] hover:bg-[#2c2c2e] text-white text-sm font-semibold shrink-0 shadow-sm transition-colors">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+              <span class="hidden sm:inline">Add Item</span>
+              <span class="sm:hidden">Add</span>
+            </button>
+          </div>
+
+          <!-- Mobile Horizontal Section Pills -->
+          <div class="flex lg:hidden items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+            <button type="button" data-nav="all" class="nav-pill active whitespace-nowrap px-3.5 py-1.5 rounded-full text-xs font-semibold">All</button>
+            <button type="button" data-nav="Helmets" class="nav-pill whitespace-nowrap px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-[#5E5C5E] border border-[#E2E6EC]">Helmets</button>
+            <button type="button" data-nav="Jackets" class="nav-pill whitespace-nowrap px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-[#5E5C5E] border border-[#E2E6EC]">Jackets</button>
+            <button type="button" data-nav="Gloves" class="nav-pill whitespace-nowrap px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-[#5E5C5E] border border-[#E2E6EC]">Gloves</button>
+            <button type="button" data-nav="Boots" class="nav-pill whitespace-nowrap px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-[#5E5C5E] border border-[#E2E6EC]">Boots</button>
+            <button type="button" data-nav="Other Accessories" class="nav-pill whitespace-nowrap px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-[#5E5C5E] border border-[#E2E6EC]">Other Accessories</button>
+            <button type="button" data-nav="top-sold" class="nav-pill whitespace-nowrap px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-[#5E5C5E] border border-[#E2E6EC]">🏆 Top Sold</button>
+            <button type="button" data-nav="on-the-way" class="nav-pill whitespace-nowrap px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-[#BE4322] border border-[#E2E6EC]">🚚 On the Way</button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Workspace -->
+      <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+        <!-- KPI Strip (ShelfOps Warehouse Metrics) -->
+        <section id="kpi-strip" class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <button type="button" id="kpi-card-all" class="shelf-card p-4 flex flex-col justify-between text-left w-full cursor-pointer hover:border-[#161617] focus:outline-none focus:ring-2 focus:ring-[#161617]/20">
+            <div class="flex items-center justify-between w-full">
+              <span class="text-xs font-semibold text-[#7B7A74]">Total Stock Units</span>
+              <span class="w-7 h-7 rounded-lg bg-[#EEF0F3] text-[#161617] flex items-center justify-center">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+              </span>
+            </div>
+            <div class="mt-2 flex items-baseline justify-between gap-2 w-full">
+              <div class="flex items-baseline gap-2">
+                <span id="kpi-total-units" class="text-2xl font-extrabold tracking-tight text-[#161617]">0</span>
+                <span id="kpi-total-skus" class="text-xs font-medium text-[#7B7A74]">0 SKUs</span>
+              </div>
+              <span class="text-[11px] font-semibold text-[#5E5C5E]">All →</span>
+            </div>
+          </button>
+
+          <button type="button" id="kpi-card-top-sold" class="shelf-card p-4 flex flex-col justify-between text-left w-full cursor-pointer hover:border-[#161617] focus:outline-none focus:ring-2 focus:ring-[#161617]/20">
+            <div class="flex items-center justify-between w-full">
+              <span class="text-xs font-semibold text-[#7B7A74]">Top Sold Item</span>
+              <span class="w-7 h-7 rounded-lg bg-[#161617] text-white flex items-center justify-center">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/><path d="M4 22h16"/></svg>
+              </span>
+            </div>
+            <div class="mt-2 flex items-end justify-between gap-2 w-full min-w-0">
+              <div class="min-w-0 flex-1">
+                <div id="kpi-top-name" class="text-sm font-bold text-[#161617] truncate">No sales yet</div>
+                <div id="kpi-top-count" class="text-xs font-medium text-[#BE4322]">Tap − to track sales</div>
+              </div>
+              <span class="text-[11px] font-semibold text-[#5E5C5E] shrink-0">View →</span>
+            </div>
+          </button>
+
+          <button type="button" id="kpi-card-on-the-way" class="shelf-card p-4 flex flex-col justify-between text-left w-full cursor-pointer hover:border-[#161617] focus:outline-none focus:ring-2 focus:ring-[#161617]/20">
+            <div class="flex items-center justify-between w-full">
+              <span class="text-xs font-semibold text-[#7B7A74]">On the Way</span>
+              <span class="w-7 h-7 rounded-lg bg-[#B8C8D2]/40 text-[#161617] flex items-center justify-center">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 17h4V5H2v12h3"/><path d="M20 17h2v-3.34a4 4 0 0 0-1.17-2.83L19 9h-5v8h1"/><circle cx="7.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>
+              </span>
+            </div>
+            <div class="mt-2 flex items-baseline justify-between gap-2 w-full">
+              <div class="flex items-baseline gap-2">
+                <span id="kpi-transit-units" class="text-2xl font-extrabold tracking-tight text-[#161617]">0</span>
+                <span id="kpi-transit-shipments" class="text-xs font-medium text-[#7B7A74]">0 incoming</span>
+              </div>
+              <span class="text-[11px] font-semibold text-[#5E5C5E]">View →</span>
+            </div>
+          </button>
+
+          <button type="button" id="kpi-card-low-stock" class="shelf-card p-4 flex flex-col justify-between text-left w-full cursor-pointer hover:border-[#BE4322] focus:outline-none focus:ring-2 focus:ring-[#BE4322]/30">
+            <div class="flex items-center justify-between w-full">
+              <span class="text-xs font-semibold text-[#7B7A74]">Low / Out of Stock</span>
+              <span class="w-7 h-7 rounded-lg bg-[#BE4322]/10 text-[#BE4322] flex items-center justify-center">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+              </span>
+            </div>
+            <div class="mt-2 flex items-baseline justify-between gap-2 w-full">
+              <div class="flex items-baseline gap-2">
+                <span id="kpi-low-stock" class="text-2xl font-extrabold tracking-tight text-[#BE4322]">0</span>
+                <span class="text-xs font-medium text-[#7B7A74]">≤ 2 units</span>
+              </div>
+              <span class="text-[11px] font-semibold text-[#BE4322]">View →</span>
+            </div>
+          </button>
+        </section>
+
+        <!-- Dynamic View Header & Filters -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 id="view-title" class="text-xl font-extrabold tracking-tight text-[#161617]">All Inventory</h1>
+            <p id="view-subtitle" class="text-xs text-[#5E5C5E] mt-0.5">Quickly add, subtract, and manage stock across all riding gear sections.</p>
+          </div>
+
+          <div id="filter-controls" class="flex flex-wrap items-center gap-2">
+            <select id="filter-size" class="px-3 py-2 rounded-xl bg-white border border-[#DDE2E8] text-xs font-semibold text-[#161617] focus:outline-none focus:border-[#161617]">
+              <option value="ALL">All Sizes (up to 5XL)</option>
+              <option value="XS">XS</option>
+              <option value="S">S</option>
+              <option value="M">M</option>
+              <option value="L">L</option>
+              <option value="XL">XL</option>
+              <option value="2XL">2XL</option>
+              <option value="3XL">3XL</option>
+              <option value="4XL">4XL</option>
+              <option value="5XL">5XL</option>
+              <option value="Free Size">Free Size</option>
+            </select>
+
+            <select id="filter-availability" class="px-3 py-2 rounded-xl bg-white border border-[#DDE2E8] text-xs font-semibold text-[#161617] focus:outline-none focus:border-[#161617]">
+              <option value="ALL">All Stock</option>
+              <option value="IN_STOCK">Available Only</option>
+              <option value="LOW">Low Stock (1–2)</option>
+              <option value="OUT">Out of Stock (0)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Main View Container -->
+        <div id="main-view" class="space-y-6"></div>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- Add / Edit Inventory Item Modal -->
+  <div id="modal-item" class="hidden fixed inset-0 z-50 bg-[#161617]/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-[#E2E6EC] overflow-hidden flex flex-col max-h-[92vh]">
+      <div class="px-5 py-4 border-b border-[#EEF0F3] flex items-center justify-between">
+        <h2 id="modal-item-title" class="text-base font-bold text-[#161617]">Add New Item</h2>
+        <button type="button" id="btn-close-item-modal" class="w-8 h-8 rounded-full hover:bg-[#EEF0F3] text-[#5E5C5E] flex items-center justify-center font-bold">✕</button>
+      </div>
+
+      <form id="form-item" class="p-5 space-y-4 overflow-y-auto">
+        <input type="hidden" id="item-id" />
+
+        <!-- Photo from Device Gallery -->
+        <div>
+          <label class="block text-xs font-semibold text-[#5E5C5E] mb-1.5">Product Picture (from Device Gallery)</label>
+          <div class="flex items-center gap-4">
+            <div id="item-photo-preview" class="w-20 h-20 rounded-2xl bg-[#EEF0F3] border border-[#DDE2E8] flex items-center justify-center overflow-hidden shrink-0 text-[#A2A4A9]">
+              <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+            </div>
+            <div class="flex-1 space-y-2">
+              <label class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#EEF0F3] hover:bg-[#E2E6EC] text-xs font-semibold text-[#161617] cursor-pointer transition-colors">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                Choose from Gallery
+                <input type="file" id="item-photo-input" accept="image/*" class="hidden" />
+              </label>
+              <button type="button" id="btn-remove-item-photo" class="hidden ml-2 text-xs font-semibold text-[#BE4322] hover:underline">Remove</button>
+              <p class="text-[11px] text-[#A2A4A9]">Optional. Opens your phone/computer gallery directly.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section & Name -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label for="item-section" class="block text-xs font-semibold text-[#5E5C5E] mb-1">Section *</label>
+            <select id="item-section" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#EEF0F3]/60 border border-[#DDE2E8] focus:bg-white focus:border-[#161617] focus:outline-none text-sm font-medium text-[#161617]">
+              <option value="Helmets">Helmets</option>
+              <option value="Jackets">Jackets</option>
+              <option value="Gloves">Gloves</option>
+              <option value="Boots">Boots</option>
+              <option value="Other Accessories">Other Accessories</option>
+            </select>
+          </div>
+          <div>
+            <label for="item-name" class="block text-xs font-semibold text-[#5E5C5E] mb-1">Item Name / Model *</label>
+            <input type="text" id="item-name" required placeholder="e.g., Axor Apex Venomous" class="w-full px-3.5 py-2.5 rounded-xl bg-[#EEF0F3]/60 border border-[#DDE2E8] focus:bg-white focus:border-[#161617] focus:outline-none text-sm font-medium text-[#161617]" />
+          </div>
+        </div>
+
+        <!-- Typeable Color + Small Color Icon Picker & Size up to 5XL -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label for="item-color-name" class="block text-xs font-semibold text-[#5E5C5E] mb-1">Color (Typeable + Icon) *</label>
+            <div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#EEF0F3]/60 border border-[#DDE2E8] focus-within:bg-white focus-within:border-[#161617]">
+              <input type="color" id="item-color-hex" value="#161617" title="Pick color icon shade" class="color-dot-input w-6 h-6 shrink-0" />
+              <input type="text" id="item-color-name" required placeholder="e.g., Matte Black, Red" class="w-full bg-transparent text-sm font-medium text-[#161617] focus:outline-none" />
+            </div>
+          </div>
+
+          <div>
+            <label for="item-size" class="block text-xs font-semibold text-[#5E5C5E] mb-1">Size (up to 5XL) *</label>
+            <select id="item-size" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#EEF0F3]/60 border border-[#DDE2E8] focus:bg-white focus:border-[#161617] focus:outline-none text-sm font-medium text-[#161617]">
+              <option value="XS">XS</option>
+              <option value="S">S</option>
+              <option value="M" selected>M</option>
+              <option value="L">L</option>
+              <option value="XL">XL</option>
+              <option value="2XL">2XL</option>
+              <option value="3XL">3XL</option>
+              <option value="4XL">4XL</option>
+              <option value="5XL">5XL</option>
+              <option value="Free Size">Free Size</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Quantity & MRP -->
+        <div class="grid grid-cols-2 gap-3.5">
+          <div>
+            <label for="item-qty" class="block text-xs font-semibold text-[#5E5C5E] mb-1">Quantity *</label>
+            <input type="number" id="item-qty" min="0" value="1" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#EEF0F3]/60 border border-[#DDE2E8] focus:bg-white focus:border-[#161617] focus:outline-none text-sm font-semibold text-[#161617]" />
+          </div>
+          <div>
+            <label for="item-mrp" class="block text-xs font-semibold text-[#5E5C5E] mb-1">MRP (₹) *</label>
+            <input type="number" id="item-mrp" min="0" step="1" placeholder="4999" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#EEF0F3]/60 border border-[#DDE2E8] focus:bg-white focus:border-[#161617] focus:outline-none text-sm font-semibold text-[#161617]" />
+          </div>
+        </div>
+
+        <!-- Rack / Shelf Note -->
+        <div>
+          <label for="item-note" class="block text-xs font-semibold text-[#5E5C5E] mb-1">Rack / Shelf Note (Optional)</label>
+          <input type="text" id="item-note" placeholder="e.g., Rack A2, Top Shelf" class="w-full px-3.5 py-2.5 rounded-xl bg-[#EEF0F3]/60 border border-[#DDE2E8] focus:bg-white focus:border-[#161617] focus:outline-none text-sm text-[#161617]" />
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2.5">
+          <button type="button" id="btn-cancel-item-modal" class="px-4 py-2.5 rounded-xl bg-[#EEF0F3] hover:bg-[#E2E6EC] text-sm font-semibold text-[#161617]">Cancel</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#161617] hover:bg-[#2c2c2e] text-sm font-semibold text-white">Save Item</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add "On the Way" Item Modal -->
+  <div id="modal-transit" class="hidden fixed inset-0 z-50 bg-[#161617]/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-[#E2E6EC] overflow-hidden flex flex-col max-h-[92vh]">
+      <div class="px-5 py-4 border-b border-[#EEF0F3] flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold text-[#161617]">Add Item On the Way</h2>
+          <p class="text-[11px] text-[#7B7A74]">When it reaches, click one button to move it into stock.</p>
+        </div>
+        <button type="button" id="btn-close-transit-modal" class="w-8 h-8 rounded-full hover:bg-[#EEF0F3] text-[#5E5C5E] flex items-center justify-center font-bold">✕</button>
+      </div>
+
+      <form id="form-transit" class="p-5 space-y-4 overflow-y-auto">
+        <!-- Photo from Device Gallery -->
+        <div>
+          <label class="block text-xs font-semibold text-[#5E5C5E] mb-1.5">Product Picture (from Device Gallery)</label>
+          <div class="flex items-center gap-4">
+            <div id="transit-photo-preview" class="w-16 h-16 rounded-2xl bg-[#EEF0F3] border border-[#DDE2E8] flex items-center justify-center overflow-hidden shrink-0 text-[#A2A4A9]">
+              <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+            </div>
+            <div class="flex-1">
+              <label class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#EEF0F3] hover:bg-[#E2E6EC] text-xs font-semibold text-[#161617] cursor-pointer transition-colors">
+                Choose from Gallery
+                <input type="file" id="transit-photo-input" accept="image/*" class="hidden" />
+              </label>
+              <button type="button" id="btn-remove-transit-photo" class="hidden ml-2 text-xs font-semibold text-[#BE4322] hover:underline">Remove</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label for="transit-section" class="block text-xs font-semibold text-[#5E5C5E] mb-1">Destination Section *</label>
+            <select id="transit-section" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#EEF0F3]/60 border border-[#DDE2E8] focus:bg-white focus:border-[#161617] focus:outline-none text-sm font-medium text-[#161617]">
+              <option value="Helmets">Helmets</option>
+              <option value="Jackets">Jackets</option>
+              <option value="Gloves">Gloves</option>
+              <option value="Boots">Boots</option>
+              <option value="Other Accessories">Other Accessories</option>
+            </select>
+          </div>
+          <div>
+            <label for="transit-name" class="block text-xs font-semibold text-[#5E5C5E] mb-1">Item Name / Model *</label>
+            <input type="text" id="transit-name" required placeholder="e.g., Rynox Tornado Pro 4" class="w-full px-3.5 py-2.5 rounded-xl bg-[#EEF0F3]/60 border border-[#DDE2E8] focus:bg-white focus:border-[#161617] focus:outline-none text-sm font-medium text-[#161617]" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label for="transit-color-name" class="block text-xs font-semibold text-[#5E5C5E] mb-1">Color (Typeable + Icon) *</label>
+            <div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#EEF0F3]/60 border border-[#DDE2E8] focus-within:bg-white focus-within:border-[#161617]">
+              <input type="color" id="transit-color-hex" value="#BE4322" class="color-dot-input w-6 h-6 shrink-0" />
+              <input type="text" id="transit-color-name" required placeholder="e.g., Hi-Viz Orange" class="w-full bg-transparent text-sm font-medium text-[#161617] focus:outline-none" />
+            </div>
+          </div>
+
+          <div>
+            <label for="transit-size" class="block text-xs font-semibold text-[#5E5C5E] mb-1">Size (up to 5XL) *</label>
+            <select id="transit-size" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#EEF0F3]/60 border border-[#DDE2E8] focus:bg-white focus:border-[#161617] focus:outline-none text-sm font-medium text-[#161617]">
+              <option value="XS">XS</option>
+              <option value="S">S</option>
+              <option value="M">M</option>
+              <option value="L" selected>L</option>
+              <option value="XL">XL</option>
+              <option value="2XL">2XL</option>
+              <option value="3XL">3XL</option>
+              <option value="4XL">4XL</option>
+              <option value="5XL">5XL</option>
+              <option value="Free Size">Free Size</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3.5">
+          <div>
+            <label for="transit-qty" class="block text-xs font-semibold text-[#5E5C5E] mb-1">Incoming Qty *</label>
+            <input type="number" id="transit-qty" min="1" value="5" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#EEF0F3]/60 border border-[#DDE2E8] focus:bg-white focus:border-[#161617] focus:outline-none text-sm font-semibold text-[#161617]" />
+          </div>
+          <div>
+            <label for="transit-mrp" class="block text-xs font-semibold text-[#5E5C5E] mb-1">MRP (₹) *</label>
+            <input type="number" id="transit-mrp" min="0" step="1" placeholder="8950" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#EEF0F3]/60 border border-[#DDE2E8] focus:bg-white focus:border-[#161617] focus:outline-none text-sm font-semibold text-[#161617]" />
+          </div>
+        </div>
+
+        <div>
+          <label for="transit-eta" class="block text-xs font-semibold text-[#5E5C5E] mb-1">Expected Arrival / Supplier Note (Optional)</label>
+          <input type="text" id="transit-eta" placeholder="e.g., Arriving Friday • BlueDart" class="w-full px-3.5 py-2.5 rounded-xl bg-[#EEF0F3]/60 border border-[#DDE2E8] focus:bg-white focus:border-[#161617] focus:outline-none text-sm text-[#161617]" />
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2.5">
+          <button type="button" id="btn-cancel-transit-modal" class="px-4 py-2.5 rounded-xl bg-[#EEF0F3] hover:bg-[#E2E6EC] text-sm font-semibold text-[#161617]">Cancel</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#161617] hover:bg-[#2c2c2e] text-sm font-semibold text-white">Add to On the Way</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- In-page Confirm Delete Modal -->
+  <div id="modal-confirm" class="hidden fixed inset-0 z-50 bg-[#161617]/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl border border-[#E2E6EC] p-5 space-y-4">
+      <div class="space-y-1">
+        <h3 id="confirm-title" class="text-base font-bold text-[#161617]">Remove Item?</h3>
+        <p id="confirm-message" class="text-xs text-[#5E5C5E]">This action cannot be undone.</p>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" id="btn-confirm-cancel" class="px-4 py-2 rounded-xl bg-[#EEF0F3] hover:bg-[#E2E6EC] text-xs font-semibold text-[#161617]">Cancel</button>
+        <button type="button" id="btn-confirm-ok" class="px-4 py-2 rounded-xl bg-[#BE4322] hover:bg-[#a6381b] text-xs font-semibold text-white">Remove</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Google Drive Sync Modal -->
+  <div id="modal-drive" class="hidden fixed inset-0 z-50 bg-[#161617]/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-[#E2E6EC] overflow-hidden flex flex-col max-h-[92vh]">
+      <div class="px-5 py-4 border-b border-[#EEF0F3] flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold text-[#161617]">Google Drive Sync</h2>
+          <p class="text-[11px] text-[#7B7A74]">Saves one private JSON file inside your own Gmail Drive.</p>
+        </div>
+        <button type="button" id="btn-close-drive-modal" class="w-8 h-8 rounded-full hover:bg-[#EEF0F3] text-[#5E5C5E] flex items-center justify-center font-bold">✕</button>
+      </div>
+
+      <div class="p-5 space-y-4 overflow-y-auto">
+        <!-- Status Card -->
+        <div class="p-3.5 rounded-xl bg-[#EEF0F3]/70 border border-[#DDE2E8] flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span id="modal-drive-dot" class="w-2.5 h-2.5 rounded-full bg-[#A2A4A9] shrink-0"></span>
+            <div class="min-w-0">
+              <div id="modal-drive-status" class="text-xs font-bold text-[#161617]">Not connected</div>
+              <div id="modal-drive-meta" class="text-[11px] text-[#7B7A74] truncate">Data is currently saved only on this device</div>
+            </div>
+          </div>
+          <button type="button" id="btn-drive-disconnect" class="hidden px-2.5 py-1.5 rounded-lg bg-white border border-[#DDE2E8] text-[11px] font-semibold text-[#BE4322] hover:bg-[#BE4322]/5 shrink-0">Disconnect</button>
+        </div>
+
+        <!-- OAuth Client ID Input -->
+        <div class="space-y-1.5">
+          <label for="drive-client-id" class="block text-xs font-semibold text-[#5E5C5E]">Google OAuth Client ID</label>
+          <input type="text" id="drive-client-id" placeholder="123456-abcdef.apps.googleusercontent.com" class="w-full px-3 py-2 rounded-xl bg-[#EEF0F3]/60 border border-[#DDE2E8] focus:bg-white focus:border-[#161617] focus:outline-none text-xs font-medium text-[#161617]" />
+          <p class="text-[11px] text-[#7B7A74]">Paste once per phone. File name in Drive: <code>inventory-cloud-sync.json</code> (uses <code>drive.file</code> scope so only this file is accessible).</p>
+        </div>
+
+        <!-- Auto-Sync Toggle -->
+        <label class="flex items-center justify-between gap-3 p-3 rounded-xl border border-[#E2E6EC] cursor-pointer">
+          <div>
+            <div class="text-xs font-semibold text-[#161617]">Auto-sync changes</div>
+            <div class="text-[11px] text-[#7B7A74]">Automatically updates Drive after +, −, edits, or arrivals</div>
+          </div>
+          <input type="checkbox" id="drive-autosync" checked class="w-4 h-4 accent-[#161617]" />
+        </label>
+
+        <!-- Primary Actions -->
+        <div class="space-y-2">
+          <button type="button" id="btn-drive-connect" class="w-full py-2.5 px-4 rounded-xl bg-[#161617] hover:bg-[#2c2c2e] text-white text-xs font-bold transition-colors flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+            Connect Google Drive
+          </button>
+
+          <div id="drive-sync-actions" class="hidden grid grid-cols-2 gap-2">
+            <button type="button" id="btn-drive-pull" class="py-2.5 px-3 rounded-xl bg-[#EEF0F3] hover:bg-[#E2E6EC] text-xs font-semibold text-[#161617] transition-colors">
+              ↓ Pull from Drive
+            </button>
+            <button type="button" id="btn-drive-push" class="py-2.5 px-3 rounded-xl bg-[#161617] hover:bg-[#2c2c2e] text-xs font-semibold text-white transition-colors">
+              ↑ Save to Drive
+            </button>
+          </div>
+        </div>
+
+        <!-- Quick Manual Backup (always works offline / on mobile) -->
+        <div class="pt-3 border-t border-[#EEF0F3] space-y-2">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-[#A2A4A9]">Manual Backup (Offline)</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="btn-modal-export" class="py-2 px-3 rounded-xl bg-[#EEF0F3] hover:bg-[#E2E6EC] text-xs font-semibold text-[#161617]">Export JSON</button>
+            <button type="button" id="btn-modal-import" class="py-2 px-3 rounded-xl bg-[#EEF0F3] hover:bg-[#E2E6EC] text-xs font-semibold text-[#161617]">Import JSON</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="pointer-events-none fixed bottom-5 right-5 z-50 opacity-0 translate-y-2 transition-all duration-200 bg-[#161617] text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-lg flex items-center gap-2 max-w-sm">
+    <span class="w-2 h-2 rounded-full bg-[#B8C8D2] shrink-0"></span>
+    <span id="toast-text">Updated</span>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'shelfops_gear_inventory_v1';
+      const DRIVE_CFG_KEY = 'inventory_gdrive_cfg_v1';
+      const DRIVE_FILE_NAME = 'inventory-cloud-sync.json';
+      const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+      const SECTIONS = ['Helmets', 'Jackets', 'Gloves', 'Boots', 'Other Accessories'];
+
+      let driveCfg = loadDriveCfg();
+      let driveAccessToken = '';
+      let driveTokenClient = null;
+      let driveSyncTimer = null;
+      let driveStatus = 'idle'; // idle | syncing | synced | error
+
+      function loadDriveCfg() {
+        try {
+          const raw = localStorage.getItem(DRIVE_CFG_KEY);
+          if (raw) return JSON.parse(raw);
+        } catch (e) {}
+        return { clientId: '', fileId: '', autoSync: true, lastSync: '' };
+      }
+
+      function saveDriveCfg() {
+        try {
+          localStorage.setItem(DRIVE_CFG_KEY, JSON.stringify(driveCfg));
+        } catch (e) {}
+      }
+
+      const COLOR_MAP = {
+        black: '#161617',
+        matte: '#2B2B2E',
+        white: '#F8FAFC',
+        pearl: '#F1F5F9',
+        red: '#DC2626',
+        crimson: '#991B1B',
+        blue: '#2563EB',
+        navy: '#1E3A8A',
+        cobalt: '#1D4ED8',
+        green: '#16A34A',
+        olive: '#4D7C0F',
+        neon: '#D9F99D',
+        yellow: '#EAB308',
+        hi: '#FACC15',
+        orange: '#EA580C',
+        ember: '#BE4322',
+        grey: '#6B7280',
+        gray: '#6B7280',
+        carbon: '#374151',
+        silver: '#CBD5E1',
+        gold: '#CA8A04',
+        pink: '#EC4899',
+        purple: '#9333EA',
+        brown: '#78350F',
+        tan: '#D97706',
+        maroon: '#7F1D1D',
+        teal: '#0D9488',
+        cyan: '#06B6D4'
+      };
+
+      const DEFAULT_STATE = {
+        items: [
+          {
+            id: 'itm-1',
+            section: 'Helmets',
+            name: 'Axor Apex Venomous',
+            colorName: 'Matte Black & Red',
+            colorHex: '#161617',
+            size: 'L',
+            qty: 6,
+            mrp: 4994,
+            note: 'Rack A1',
+            photo: '',
+            soldCount: 0
+          },
+          {
+            id: 'itm-2',
+            section: 'Helmets',
+            name: 'MT Thunder 4 SV',
+            colorName: 'Pearl White',
+            colorHex: '#F1F5F9',
+            size: 'M',
+            qty: 2,
+            mrp: 12950,
+            note: 'Rack A2',
+            photo: '',
+            soldCount: 0
+          },
+          {
+            id: 'itm-3',
+            section: 'Jackets',
+            name: 'Rynox Air GT 4',
+            colorName: 'Carbon Grey',
+            colorHex: '#374151',
+            size: '5XL',
+            qty: 3,
+            mrp: 6950,
+            note: 'Hanger B1',
+            photo: '',
+            soldCount: 0
+          },
+          {
+            id: 'itm-4',
+            section: 'Gloves',
+            name: 'Viaterra Holeshot',
+            colorName: 'Racing Red',
+            colorHex: '#DC2626',
+            size: 'XL',
+            qty: 5,
+            mrp: 3299,
+            note: 'Drawer C1',
+            photo: '',
+            soldCount: 0
+          },
+          {
+            id: 'itm-5',
+            section: 'Boots',
+            name: 'Clan Scout Waterproof',
+            colorName: 'Olive Brown',
+            colorHex: '#78350F',
+            size: '2XL',
+            qty: 4,
+            mrp: 5499,
+            note: 'Bottom Shelf D1',
+            photo: '',
+            soldCount: 0
+          },
+          {
+            id: 'itm-6',
+            section: 'Other Accessories',
+            name: 'Pinlock 70 Anti-Fog Insert',
+            colorName: 'Clear',
+            colorHex: '#B8C8D2',
+            size: 'Free Size',
+            qty: 8,
+            mrp: 1850,
+            note: 'Bin E3',
+            photo: '',
+            soldCount: 0
+          }
+        ],
+        onTheWay: [
+          {
+            id: 'tr-1',
+            section: 'Helmets',
+            name: 'SMK Typhoon Gloss',
+            colorName: 'Cobalt Blue',
+            colorHex: '#1D4ED8',
+            size: 'XL',
+            qty: 4,
+            mrp: 5200,
+            eta: 'Arriving Tomorrow • Delhivery',
+            photo: ''
+          }
+        ]
+      };
+
+      let state = loadState();
+      let currentView = 'all';
+      let searchQuery = '';
+      let filterSize = 'ALL';
+      let filterAvailability = 'ALL';
+      let tempItemPhoto = '';
+      let tempTransitPhoto = '';
+      let pendingConfirmAction = null;
+      let toastTimer = null;
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.items) && Array.isArray(parsed.onTheWay)) {
+              return parsed;
+            }
+          }
+        } catch (e) {
+          // Ignore storage errors and use default
+        }
+        return JSON.parse(JSON.stringify(DEFAULT_STATE));
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          showToast('Storage full — consider removing large photos or exporting backup.');
+        }
+        scheduleDriveSync();
+      }
+
+      function formatINR(amount) {
+        const num = Number(amount) || 0;
+        return '₹' + num.toLocaleString('en-IN');
+      }
+
+      function escapeHTML(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function guessColorHex(name) {
+        const words = String(name || '').toLowerCase().split(/[\s,&/-]+/);
+        for (const w of words) {
+          if (COLOR_MAP[w]) return COLOR_MAP[w];
+        }
+        return null;
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        const txt = document.getElementById('toast-text');
+        txt.textContent = msg;
+        el.classList.remove('opacity-0', 'translate-y-2');
+        el.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.add('opacity-0', 'translate-y-2');
+          el.classList.remove('opacity-100', 'translate-y-0');
+        }, 2600);
+      }
+
+      function getSectionIcon(section) {
+        switch (section) {
+          case 'Helmets':
+            return '<svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3a9 9 0 0 0-9 9v3a2 2 0 0 0 2 2h2v-4H5.2A7 7 0 0 1 12 5a7 7 0 0 1 6.8 8H17v4h2a2 2 0 0 0 2-2v-3a9 9 0 0 0-9-9Z"/><path d="M9 17v1a3 3 0 0 0 6 0v-1"/></svg>';
+          case 'Jackets':
+            return '<svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23Z"/></svg>';
+          case 'Gloves':
+            return '<svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M18 11V6a2 2 0 0 0-4 0v4"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M6 14v-1a2 2 0 0 0-4 0v3a6 6 0 0 0 6 6h4a6 6 0 0 0 6-6v-5a2 2 0 0 0-4 0"/></svg>';
+          case 'Boots':
+            return '<svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 3h7l1 8 4 2.5a2 2 0 0 1 1 1.73V19a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M4 17h16"/></svg>';
+          default:
+            return '<svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>';
+        }
+      }
+
+      function compressImage(file, callback) {
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          const img = new Image();
+          img.onload = function () {
+            const maxDim = 420;
+            let w = img.width;
+            let h = img.height;
+            if (w > h && w > maxDim) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else if (h >= w && h > maxDim) {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            callback(canvas.toDataURL('image/jpeg', 0.78));
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      // Inventory Actions
+      window.adjustQty = function (id, delta) {
+        const item = state.items.find(i => i.id === id);
+        if (!item) return;
+
+        if (delta < 0) {
+          if (item.qty <= 0) {
+            showToast(item.name + ' is already out of stock.');
+            return;
+          }
+          item.qty = Math.max(0, item.qty - 1);
+          item.soldCount = (item.soldCount || 0) + 1;
+          saveState();
+          render();
+          showToast('−1 ' + item.name + ' (Sold ' + item.soldCount + '×)');
+        } else {
+          item.qty += 1;
+          saveState();
+          render();
+          showToast('+1 ' + item.name + ' (Qty: ' + item.qty + ')');
+        }
+      };
+
+      window.openEditItem = function (id) {
+        const item = state.items.find(i => i.id === id);
+        if (!item) return;
+        document.getElementById('modal-item-title').textContent = 'Edit Item';
+        document.getElementById('item-id').value = item.id;
+        document.getElementById('item-section').value = item.section;
+        document.getElementById('item-name').value = item.name;
+        document.getElementById('item-color-name').value = item.colorName;
+        document.getElementById('item-color-hex').value = item.colorHex || '#161617';
+        document.getElementById('item-size').value = item.size;
+        document.getElementById('item-qty').value = item.qty;
+        document.getElementById('item-mrp').value = item.mrp;
+        document.getElementById('item-note').value = item.note || '';
+        tempItemPhoto = item.photo || '';
+        updatePhotoPreview('item-photo-preview', 'btn-remove-item-photo', tempItemPhoto);
+        document.getElementById('modal-item').classList.remove('hidden');
+      };
+
+      window.requestDeleteItem = function (id) {
+        const item = state.items.find(i => i.id === id);
+        if (!item) return;
+        document.getElementById('confirm-title').textContent = 'Remove "' + item.name + '"?';
+        document.getElementById('confirm-message').textContent = 'This will remove it from ' + item.section + ' and its sales count.';
+        pendingConfirmAction = () => {
+          state.items = state.items.filter(i => i.id !== id);
+          saveState();
+          render();
+          showToast('Removed ' + item.name);
+        };
+        document.getElementById('modal-confirm').classList.remove('hidden');
+      };
+
+      window.markTransitArrived = function (transitId) {
+        const idx = state.onTheWay.findIndex(t => t.id === transitId);
+        if (idx === -1) return;
+        const tr = state.onTheWay[idx];
+
+        // Check if matching item exists in the destination section
+        const existing = state.items.find(i =>
+          i.section === tr.section &&
+          i.name.trim().toLowerCase() === tr.name.trim().toLowerCase() &&
+          i.size === tr.size &&
+          i.colorName.trim().toLowerCase() === tr.colorName.trim().toLowerCase()
+        );
+
+        if (existing) {
+          existing.qty += Number(tr.qty) || 0;
+          if (tr.mrp) existing.mrp = Number(tr.mrp);
+          if (!existing.photo && tr.photo) existing.photo = tr.photo;
+        } else {
+          state.items.unshift({
+            id: 'itm-' + Date.now(),
+            section: tr.section,
+            name: tr.name,
+            colorName: tr.colorName,
+            colorHex: tr.colorHex || '#161617',
+            size: tr.size,
+            qty: Number(tr.qty) || 1,
+            mrp: Number(tr.mrp) || 0,
+            note: tr.eta ? 'Arrived (' + tr.eta + ')' : '',
+            photo: tr.photo || '',
+            soldCount: 0
+          });
+        }
+
+        state.onTheWay.splice(idx, 1);
+        saveState();
+        render();
+        showToast('Added ' + tr.qty + '× ' + tr.name + ' to ' + tr.section + '!');
+      };
+
+      window.requestDeleteTransit = function (transitId) {
+        const tr = state.onTheWay.find(t => t.id === transitId);
+        if (!tr) return;
+        document.getElementById('confirm-title').textContent = 'Cancel Incoming "' + tr.name + '"?';
+        document.getElementById('confirm-message').textContent = 'This removes it from the On the Way list.';
+        pendingConfirmAction = () => {
+          state.onTheWay = state.onTheWay.filter(t => t.id !== transitId);
+          saveState();
+          render();
+          showToast('Removed from On the Way');
+        };
+        document.getElementById('modal-confirm').classList.remove('hidden');
+      };
+
+      function updatePhotoPreview(previewId, removeBtnId, dataUrl) {
+        const box = document.getElementById(previewId);
+        const btn = document.getElementById(removeBtnId);
+        if (dataUrl) {
+          box.innerHTML = '<img src="' + dataUrl + '" alt="Preview" class="w-full h-full object-cover" />';
+          btn.classList.remove('hidden');
+        } else {
+          box.innerHTML = '<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>';
+          btn.classList.add('hidden');
+        }
+      }
+
+      function renderItemCard(item, showSectionBadge) {
+        const isOut = item.qty === 0;
+        const isLow = item.qty > 0 && item.qty <= 2;
+
+        const statusBadge = isOut
+          ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#BE4322]/10 text-[#BE4322]">Out of Stock</span>'
+          : isLow
+            ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">Low • ' + item.qty + ' left</span>'
+            : '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">Available</span>';
+
+        const thumb = item.photo
+          ? '<img src="' + item.photo + '" alt="' + escapeHTML(item.name) + '" class="w-full h-full object-cover" />'
+          : '<div class="text-[#7B7A74]">' + getSectionIcon(item.section) + '</div>';
+
+        return `
+          <div class="shelf-card p-4 flex flex-col justify-between gap-3.5">
+            <div class="flex items-start gap-3.5">
+              <div class="w-16 h-16 rounded-2xl bg-[#EEF0F3] border border-[#E2E6EC] flex items-center justify-center overflow-hidden shrink-0">
+                ${thumb}
+              </div>
+
+              <div class="flex-1 min-w-0">
+                <div class="flex items-start justify-between gap-2">
+                  <h3 class="text-sm font-bold text-[#161617] leading-snug truncate">${escapeHTML(item.name)}</h3>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" onclick="openEditItem('${item.id}')" title="Edit item" class="p-1.5 rounded-lg hover:bg-[#EEF0F3] text-[#7B7A74] hover:text-[#161617] transition-colors">
+                      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+                    </button>
+                    <button type="button" onclick="requestDeleteItem('${item.id}')" title="Delete item" class="p-1.5 rounded-lg hover:bg-[#BE4322]/10 text-[#7B7A74] hover:text-[#BE4322] transition-colors">
+                      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                  ${showSectionBadge ? '<span class="px-2 py-0.5 rounded-md bg-[#B8C8D2]/40 text-[#161617] text-[11px] font-semibold">' + escapeHTML(item.section) + '</span>' : ''}
+                  <span class="px-2 py-0.5 rounded-md bg-[#161617] text-white text-[11px] font-bold">${escapeHTML(item.size)}</span>
+                  <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#EEF0F3] text-[#161617] text-[11px] font-medium max-w-full">
+                    <span class="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0" style="background-color: ${escapeHTML(item.colorHex || '#161617')}"></span>
+                    <span class="truncate">${escapeHTML(item.colorName)}</span>
+                  </span>
+                </div>
+
+                <div class="mt-2 flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold text-[#161617]">MRP ${formatINR(item.mrp)}</span>
+                  ${statusBadge}
+                </div>
+              </div>
+            </div>
+
+            <div class="pt-3 border-t border-[#EEF0F3] flex items-center justify-between gap-2">
+              <div class="text-[11px] text-[#7B7A74] truncate">
+                ${item.note ? escapeHTML(item.note) + ' • ' : ''}Sold <strong class="text-[#161617]">${item.soldCount || 0}×</strong>
+              </div>
+
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="adjustQty('${item.id}', -1)" class="qty-btn w-9 h-9 rounded-xl bg-[#EEF0F3] hover:bg-[#BE4322] hover:text-white text-[#161617] font-bold text-base flex items-center justify-center" title="Subtract 1 (counts as sold)">−</button>
+                <span class="w-9 text-center text-sm font-extrabold text-[#161617]">${item.qty}</span>
+                <button type="button" onclick="adjustQty('${item.id}', 1)" class="qty-btn w-9 h-9 rounded-xl bg-[#161617] hover:bg-[#2c2c2e] text-white font-bold text-base flex items-center justify-center" title="Add 1 to stock">+</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderTopSoldView() {
+        const ranked = [...state.items].sort((a, b) => (b.soldCount || 0) - (a.soldCount || 0));
+        const activeSellers = ranked.filter(i => (i.soldCount || 0) > 0);
+
+        if (activeSellers.length === 0) {
+          return `
+            <div class="shelf-card p-8 text-center space-y-2">
+              <div class="w-12 h-12 rounded-2xl bg-[#EEF0F3] text-[#161617] mx-auto flex items-center justify-center">
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/><path d="M4 22h16"/></svg>
+              </div>
+              <h3 class="text-sm font-bold text-[#161617]">No items sold yet</h3>
+              <p class="text-xs text-[#7B7A74] max-w-sm mx-auto">Every time you tap the <strong>−</strong> button on an item, it counts here so you can see your top-selling gear.</p>
+            </div>
+          `;
+        }
+
+        const top = activeSellers[0];
+        const topThumb = top.photo
+          ? '<img src="' + top.photo + '" alt="' + escapeHTML(top.name) + '" class="w-full h-full object-cover" />'
+          : getSectionIcon(top.section);
+
+        return `
+          <div class="shelf-card p-5 bg-gradient-to-br from-[#161617] to-[#2c2c2e] text-white border-none">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="flex items-center gap-4">
+                <div class="w-16 h-16 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center overflow-hidden shrink-0">
+                  ${topThumb}
+                </div>
+                <div>
+                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#BE4322] text-white text-[11px] font-bold uppercase tracking-wide">#1 Most Sold Item</span>
+                  <h2 class="text-lg font-extrabold mt-1">${escapeHTML(top.name)}</h2>
+                  <div class="flex flex-wrap items-center gap-2 mt-1 text-xs text-white/80">
+                    <span>${escapeHTML(top.section)}</span>
+                    <span>•</span>
+                    <span>Size ${escapeHTML(top.size)}</span>
+                    <span>•</span>
+                    <span class="inline-flex items-center gap-1">
+                      <span class="w-2.5 h-2.5 rounded-full border border-white/40" style="background-color: ${escapeHTML(top.colorHex || '#161617')}"></span>
+                      ${escapeHTML(top.colorName)}
+                    </span>
+                    <span>•</span>
+                    <span>MRP ${formatINR(top.mrp)}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="sm:text-right shrink-0">
+                <div class="text-3xl font-extrabold text-[#B8C8D2]">${top.soldCount}×</div>
+                <div class="text-xs text-white/70">Times minused • ${top.qty} left in stock</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="shelf-card overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-[#EEF0F3] flex items-center justify-between">
+              <h3 class="text-sm font-bold text-[#161617]">Sales Leaderboard (by − clicks)</h3>
+              <span class="text-xs text-[#7B7A74]">${activeSellers.length} items with sales</span>
+            </div>
+            <div class="divide-y divide-[#EEF0F3]">
+              ${activeSellers.map((item, idx) => `
+                <div class="px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-[#EEF0F3]/40 transition-colors">
+                  <div class="flex items-center gap-3.5 min-w-0">
+                    <span class="w-7 h-7 rounded-full ${idx === 0 ? 'bg-[#161617] text-white' : 'bg-[#EEF0F3] text-[#5E5C5E]'} text-xs font-extrabold flex items-center justify-center shrink-0">${idx + 1}</span>
+                    <div class="min-w-0">
+                      <div class="text-sm font-bold text-[#161617] truncate">${escapeHTML(item.name)}</div>
+                      <div class="flex flex-wrap items-center gap-2 text-xs text-[#7B7A74] mt-0.5">
+                        <span>${escapeHTML(item.section)}</span>
+                        <span>•</span>
+                        <span>Size ${escapeHTML(item.size)}</span>
+                        <span>•</span>
+                        <span class="inline-flex items-center gap-1">
+                          <span class="w-2 h-2 rounded-full border border-black/20" style="background-color: ${escapeHTML(item.colorHex || '#161617')}"></span>
+                          ${escapeHTML(item.colorName)}
+                        </span>
+                        <span>•</span>
+                        <span>MRP ${formatINR(item.mrp)}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <div class="text-sm font-extrabold text-[#BE4322]">${item.soldCount} sold</div>
+                    <div class="text-[11px] text-[#7B7A74]">${item.qty} in stock</div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      function renderOnTheWayView() {
+        const headerBar = `
+          <div class="flex items-center justify-between bg-white border border-[#E2E6EC] rounded-2xl p-4">
+            <div>
+              <h3 class="text-sm font-bold text-[#161617]">Incoming Stock Shipments</h3>
+              <p class="text-xs text-[#7B7A74]">Add items ordered from suppliers. Click <strong>Arrived</strong> when they reach to add them to your section.</p>
+            </div>
+            <button type="button" onclick="document.getElementById('btn-open-add-transit').click()" class="px-4 py-2 rounded-xl bg-[#161617] hover:bg-[#2c2c2e] text-white text-xs font-semibold shrink-0">+ Add Incoming</button>
+          </div>
+        `;
+
+        if (state.onTheWay.length === 0) {
+          return headerBar + `
+            <div class="shelf-card p-8 text-center space-y-2">
+              <h3 class="text-sm font-bold text-[#161617]">Nothing on the way</h3>
+              <p class="text-xs text-[#7B7A74]">Add upcoming helmet, jacket, glove, boot, or accessory shipments here.</p>
+            </div>
+          `;
+        }
+
+        return headerBar + `
+          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            ${state.onTheWay.map(tr => {
+              const thumb = tr.photo
+                ? '<img src="' + tr.photo + '" alt="' + escapeHTML(tr.name) + '" class="w-full h-full object-cover" />'
+                : '<div class="text-[#7B7A74]">' + getSectionIcon(tr.section) + '</div>';
+              return `
+                <div class="shelf-card p-4 flex flex-col justify-between gap-4">
+                  <div class="flex items-start gap-3.5">
+                    <div class="w-16 h-16 rounded-2xl bg-[#EEF0F3] border border-[#E2E6EC] flex items-center justify-center overflow-hidden shrink-0">
+                      ${thumb}
+                    </div>
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-start justify-between gap-2">
+                        <h3 class="text-sm font-bold text-[#161617] truncate">${escapeHTML(tr.name)}</h3>
+                        <button type="button" onclick="requestDeleteTransit('${tr.id}')" title="Remove" class="p-1 rounded-lg hover:bg-[#BE4322]/10 text-[#7B7A74] hover:text-[#BE4322]">
+                          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/></svg>
+                        </button>
+                      </div>
+                      <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                        <span class="px-2 py-0.5 rounded-md bg-[#B8C8D2]/40 text-[#161617] text-[11px] font-semibold">→ ${escapeHTML(tr.section)}</span>
+                        <span class="px-2 py-0.5 rounded-md bg-[#161617] text-white text-[11px] font-bold">${escapeHTML(tr.size)}</span>
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#EEF0F3] text-[#161617] text-[11px] font-medium">
+                          <span class="w-2.5 h-2.5 rounded-full border border-black/20" style="background-color: ${escapeHTML(tr.colorHex || '#161617')}"></span>
+                          ${escapeHTML(tr.colorName)}
+                        </span>
+                      </div>
+                      <div class="mt-2 flex items-center justify-between text-xs">
+                        <span class="font-bold text-[#161617]">Qty: +${tr.qty}</span>
+                        <span class="font-semibold text-[#5E5C5E]">MRP ${formatINR(tr.mrp)}</span>
+                      </div>
+                      ${tr.eta ? '<div class="mt-1 text-[11px] text-[#7B7A74] truncate">' + escapeHTML(tr.eta) + '</div>' : ''}
+                    </div>
+                  </div>
+
+                  <button type="button" onclick="markTransitArrived('${tr.id}')" class="w-full py-2.5 px-4 rounded-xl bg-[#161617] hover:bg-[#BE4322] text-white text-xs font-bold transition-colors flex items-center justify-center gap-2">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                    Arrived — Add to ${escapeHTML(tr.section)}
+                  </button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      function filterItem(item) {
+        if (filterSize !== 'ALL' && item.size !== filterSize) return false;
+        if (filterAvailability === 'IN_STOCK' && item.qty <= 0) return false;
+        if (filterAvailability === 'LOW' && (item.qty <= 0 || item.qty > 2)) return false;
+        if (filterAvailability === 'OUT' && item.qty !== 0) return false;
+        return true;
+      }
+
+      function render() {
+        // Update Sidebar & KPI counts
+        const totalUnits = state.items.reduce((sum, i) => sum + (Number(i.qty) || 0), 0);
+        const lowStockCount = state.items.filter(i => i.qty <= 2).length;
+        const transitUnits = state.onTheWay.reduce((sum, t) => sum + (Number(t.qty) || 0), 0);
+
+        document.getElementById('kpi-total-units').textContent = totalUnits;
+        document.getElementById('kpi-total-skus').textContent = state.items.length + ' items';
+        document.getElementById('kpi-transit-units').textContent = transitUnits;
+        document.getElementById('kpi-transit-shipments').textContent = state.onTheWay.length + ' incoming';
+        document.getElementById('kpi-low-stock').textContent = lowStockCount;
+
+        const topSeller = [...state.items].sort((a, b) => (b.soldCount || 0) - (a.soldCount || 0))[0];
+        if (topSeller && (topSeller.soldCount || 0) > 0) {
+          document.getElementById('kpi-top-name').textContent = topSeller.name + ' (' + topSeller.size + ')';
+          document.getElementById('kpi-top-count').textContent = 'Sold ' + topSeller.soldCount + ' times';
+        } else {
+          document.getElementById('kpi-top-name').textContent = 'No sales yet';
+          document.getElementById('kpi-top-count').textContent = 'Tap − to track sales';
+        }
+
+        document.getElementById('count-all').textContent = state.items.length;
+        document.getElementById('count-top-sold').textContent = state.items.filter(i => (i.soldCount || 0) > 0).length;
+        document.getElementById('count-on-the-way').textContent = state.onTheWay.length;
+        SECTIONS.forEach(sec => {
+          const el = document.getElementById('count-' + sec);
+          if (el) el.textContent = state.items.filter(i => i.section === sec).length;
+        });
+
+        // Update nav active states
+        document.querySelectorAll('[data-nav]').forEach(btn => {
+          const isMatch = btn.getAttribute('data-nav') === currentView && !searchQuery;
+          btn.classList.toggle('active', isMatch);
+          if (!isMatch && btn.closest('aside')) {
+            btn.classList.add('text-[#5E5C5E]');
+          } else if (isMatch && btn.closest('aside')) {
+            btn.classList.remove('text-[#5E5C5E]');
+          }
+        });
+
+        const viewTitle = document.getElementById('view-title');
+        const viewSubtitle = document.getElementById('view-subtitle');
+        const filterControls = document.getElementById('filter-controls');
+        const mainView = document.getElementById('main-view');
+
+        // Global Search overrides currentView and searches across ALL sections
+        if (searchQuery.trim() !== '') {
+          const q = searchQuery.trim().toLowerCase();
+          filterControls.classList.remove('hidden');
+          const matches = state.items.filter(i => {
+            const hay = `${i.name} ${i.section} ${i.colorName} ${i.size} ${i.note || ''} ${i.mrp}`.toLowerCase();
+            return hay.includes(q) && filterItem(i);
+          });
+
+          const totalAvailableMatches = matches.filter(i => i.qty > 0).reduce((s, i) => s + i.qty, 0);
+          viewTitle.textContent = `Search Results for "${searchQuery.trim()}"`;
+          viewSubtitle.textContent = `Searched all 5 sections • ${matches.length} matching item(s) • ${totalAvailableMatches} unit(s) available`;
+
+          if (matches.length === 0) {
+            mainView.innerHTML = `
+              <div class="shelf-card p-8 text-center space-y-2">
+                <h3 class="text-sm font-bold text-[#161617]">No matching gear found</h3>
+                <p class="text-xs text-[#7B7A74]">No items in Helmets, Jackets, Gloves, Boots, or Other Accessories matched "${escapeHTML(searchQuery.trim())}".</p>
+              </div>
+            `;
+            return;
+          }
+
+          mainView.innerHTML = `
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              ${matches.map(item => renderItemCard(item, true)).join('')}
+            </div>
+          `;
+          return;
+        }
+
+        if (currentView === 'top-sold') {
+          filterControls.classList.add('hidden');
+          viewTitle.textContent = 'Top Sold Items';
+          viewSubtitle.textContent = 'Ranked automatically by counting every time you click − on an item.';
+          mainView.innerHTML = renderTopSoldView();
+          return;
+        }
+
+        if (currentView === 'on-the-way') {
+          filterControls.classList.add('hidden');
+          viewTitle.textContent = 'On the Way (Incoming Stock)';
+          viewSubtitle.textContent = 'Track incoming orders and move them to stock with one click when they arrive.';
+          mainView.innerHTML = renderOnTheWayView();
+          return;
+        }
+
+        if (currentView === 'low-stock') {
+          filterControls.classList.add('hidden');
+          const outOfStockHelmets = state.items.filter(i => i.section === 'Helmets' && i.qty === 0);
+          const lowStockHelmets = state.items.filter(i => i.section === 'Helmets' && i.qty > 0 && i.qty <= 2);
+          const otherLowOrOut = state.items.filter(i => i.section !== 'Helmets' && i.qty <= 2);
+
+          viewTitle.textContent = 'Low / Out of Stock';
+          viewSubtitle.textContent = `${outOfStockHelmets.length} helmet(s) out of stock • ${lowStockHelmets.length} helmet(s) low stock • ${otherLowOrOut.length} other item(s)`;
+
+          const backBtn = `
+            <div class="flex items-center justify-between gap-3">
+              <button type="button" onclick="setView('all')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#DDE2E8] hover:border-[#161617] text-xs font-semibold text-[#161617] transition-colors">
+                ← Back to All Inventory
+              </button>
+            </div>
+          `;
+
+          const helmetsOutHtml = outOfStockHelmets.length > 0
+            ? `<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">${outOfStockHelmets.map(i => renderItemCard(i, true)).join('')}</div>`
+            : `<div class="shelf-card p-5 text-xs text-emerald-700 font-medium bg-emerald-50/50 border-emerald-200">All helmets are currently in stock.</div>`;
+
+          const helmetsLowHtml = lowStockHelmets.length > 0
+            ? `
+              <section class="space-y-3">
+                <div class="flex items-center gap-2">
+                  <h2 class="text-base font-extrabold text-[#161617]">Low Stock Helmets</h2>
+                  <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold">${lowStockHelmets.length}</span>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">${lowStockHelmets.map(i => renderItemCard(i, true)).join('')}</div>
+              </section>
+            `
+            : '';
+
+          const otherHtml = otherLowOrOut.length > 0
+            ? `
+              <section class="space-y-3">
+                <div class="flex items-center gap-2">
+                  <h2 class="text-base font-extrabold text-[#161617]">Other Low / Out of Stock Items</h2>
+                  <span class="px-2.5 py-0.5 rounded-full bg-white border border-[#DDE2E8] text-[#5E5C5E] text-[11px] font-bold">${otherLowOrOut.length}</span>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">${otherLowOrOut.map(i => renderItemCard(i, true)).join('')}</div>
+              </section>
+            `
+            : '';
+
+          mainView.innerHTML = `
+            ${backBtn}
+            <section class="space-y-3">
+              <div class="flex items-center gap-2">
+                <h2 class="text-base font-extrabold text-[#BE4322]">Out of Stock Helmets</h2>
+                <span class="px-2.5 py-0.5 rounded-full bg-[#BE4322]/10 text-[#BE4322] text-[11px] font-bold">${outOfStockHelmets.length}</span>
+              </div>
+              ${helmetsOutHtml}
+            </section>
+            ${helmetsLowHtml}
+            ${otherHtml}
+          `;
+          return;
+        }
+
+        filterControls.classList.remove('hidden');
+
+        if (currentView === 'all') {
+          viewTitle.textContent = 'All Inventory';
+          viewSubtitle.textContent = 'Organized across Helmets, Jackets, Gloves, Boots, and Other Accessories.';
+
+          const sectionsHtml = SECTIONS.map(sec => {
+            const secItems = state.items.filter(i => i.section === sec && filterItem(i));
+            const secUnits = secItems.reduce((s, i) => s + i.qty, 0);
+            return `
+              <section class="space-y-3">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-2.5">
+                    <h2 class="text-base font-extrabold text-[#161617]">${escapeHTML(sec)}</h2>
+                    <span class="px-2.5 py-0.5 rounded-full bg-white border border-[#DDE2E8] text-[11px] font-bold text-[#5E5C5E]">${secUnits} units</span>
+                  </div>
+                  <button type="button" onclick="openAddInSection('${sec}')" class="text-xs font-semibold text-[#161617] hover:text-[#BE4322] transition-colors">+ Add to ${escapeHTML(sec)}</button>
+                </div>
+                ${secItems.length === 0
+                  ? `<div class="shelf-card p-5 text-xs text-[#7B7A74]">No items match the current filter in ${escapeHTML(sec)}.</div>`
+                  : `<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">${secItems.map(i => renderItemCard(i, false)).join('')}</div>`
+                }
+              </section>
+            `;
+          }).join('');
+
+          mainView.innerHTML = sectionsHtml;
+          return;
+        }
+
+        // Single Section View
+        viewTitle.textContent = currentView;
+        const secItems = state.items.filter(i => i.section === currentView && filterItem(i));
+        const secUnits = secItems.reduce((s, i) => s + i.qty, 0);
+        viewSubtitle.textContent = `${secItems.length} item(s) • ${secUnits} total units in ${currentView}`;
+
+        if (secItems.length === 0) {
+          mainView.innerHTML = `
+            <div class="shelf-card p-8 text-center space-y-3">
+              <h3 class="text-sm font-bold text-[#161617]">No items in ${escapeHTML(currentView)}</h3>
+              <p class="text-xs text-[#7B7A74]">Add your first item to ${escapeHTML(currentView)} or clear your size/stock filters.</p>
+              <button type="button" onclick="openAddInSection('${currentView}')" class="px-4 py-2 rounded-xl bg-[#161617] text-white text-xs font-semibold">+ Add to ${escapeHTML(currentView)}</button>
+            </div>
+          `;
+          return;
+        }
+
+        mainView.innerHTML = `
+          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            ${secItems.map(i => renderItemCard(i, false)).join('')}
+          </div>
+        `;
+      }
+
+      window.setView = function (viewName) {
+        currentView = viewName;
+        searchQuery = '';
+        document.getElementById('global-search').value = '';
+        document.getElementById('btn-clear-search').classList.add('hidden');
+        render();
+      };
+
+      document.getElementById('kpi-card-all').addEventListener('click', () => {
+        window.setView('all');
+        document.getElementById('view-title').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+
+      document.getElementById('kpi-card-top-sold').addEventListener('click', () => {
+        window.setView('top-sold');
+        document.getElementById('view-title').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+
+      document.getElementById('kpi-card-on-the-way').addEventListener('click', () => {
+        window.setView('on-the-way');
+        document.getElementById('view-title').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+
+      document.getElementById('kpi-card-low-stock').addEventListener('click', () => {
+        window.setView('low-stock');
+        document.getElementById('view-title').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+
+      window.openAddInSection = function (sectionName) {
+        document.getElementById('modal-item-title').textContent = 'Add New Item';
+        document.getElementById('form-item').reset();
+        document.getElementById('item-id').value = '';
+        document.getElementById('item-section').value = sectionName || 'Helmets';
+        document.getElementById('item-color-hex').value = '#161617';
+        tempItemPhoto = '';
+        updatePhotoPreview('item-photo-preview', 'btn-remove-item-photo', '');
+        document.getElementById('modal-item').classList.remove('hidden');
+      };
+
+      // Event Listeners
+      document.querySelectorAll('[data-nav]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentView = btn.getAttribute('data-nav');
+          searchQuery = '';
+          document.getElementById('global-search').value = '';
+          document.getElementById('btn-clear-search').classList.add('hidden');
+          render();
+        });
+      });
+
+      const searchInput = document.getElementById('global-search');
+      const clearSearchBtn = document.getElementById('btn-clear-search');
+      searchInput.addEventListener('input', e => {
+        searchQuery = e.target.value;
+        clearSearchBtn.classList.toggle('hidden', searchQuery.trim() === '');
+        render();
+      });
+      clearSearchBtn.addEventListener('click', () => {
+        searchQuery = '';
+        searchInput.value = '';
+        clearSearchBtn.classList.add('hidden');
+        render();
+      });
+
+      document.getElementById('filter-size').addEventListener('change', e => {
+        filterSize = e.target.value;
+        render();
+      });
+      document.getElementById('filter-availability').addEventListener('change', e => {
+        filterAvailability = e.target.value;
+        render();
+      });
+
+      // Auto-sync color icon when typing color name
+      document.getElementById('item-color-name').addEventListener('input', e => {
+        const guessed = guessColorHex(e.target.value);
+        if (guessed) document.getElementById('item-color-hex').value = guessed;
+      });
+      document.getElementById('transit-color-name').addEventListener('input', e => {
+        const guessed = guessColorHex(e.target.value);
+        if (guessed) document.getElementById('transit-color-hex').value = guessed;
+      });
+
+      // Gallery image uploaders
+      document.getElementById('item-photo-input').addEventListener('change', e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        compressImage(file, dataUrl => {
+          tempItemPhoto = dataUrl;
+          updatePhotoPreview('item-photo-preview', 'btn-remove-item-photo', tempItemPhoto);
+        });
+      });
+      document.getElementById('btn-remove-item-photo').addEventListener('click', () => {
+        tempItemPhoto = '';
+        document.getElementById('item-photo-input').value = '';
+        updatePhotoPreview('item-photo-preview', 'btn-remove-item-photo', '');
+      });
+
+      document.getElementById('transit-photo-input').addEventListener('change', e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        compressImage(file, dataUrl => {
+          tempTransitPhoto = dataUrl;
+          updatePhotoPreview('transit-photo-preview', 'btn-remove-transit-photo', tempTransitPhoto);
+        });
+      });
+      document.getElementById('btn-remove-transit-photo').addEventListener('click', () => {
+        tempTransitPhoto = '';
+        document.getElementById('transit-photo-input').value = '';
+        updatePhotoPreview('transit-photo-preview', 'btn-remove-transit-photo', '');
+      });
+
+      // Item Modal Open/Close/Submit
+      document.getElementById('btn-open-add-item').addEventListener('click', () => {
+        const defaultSec = SECTIONS.includes(currentView) ? currentView : 'Helmets';
+        window.openAddInSection(defaultSec);
+      });
+      ['btn-close-item-modal', 'btn-cancel-item-modal'].forEach(id => {
+        document.getElementById(id).addEventListener('click', () => {
+          document.getElementById('modal-item').classList.add('hidden');
+        });
+      });
+
+      document.getElementById('form-item').addEventListener('submit', e => {
+        e.preventDefault();
+        const id = document.getElementById('item-id').value;
+        const payload = {
+          section: document.getElementById('item-section').value,
+          name: document.getElementById('item-name').value.trim(),
+          colorName: document.getElementById('item-color-name').value.trim(),
+          colorHex: document.getElementById('item-color-hex').value,
+          size: document.getElementById('item-size').value,
+          qty: Math.max(0, parseInt(document.getElementById('item-qty').value, 10) || 0),
+          mrp: Math.max(0, parseFloat(document.getElementById('item-mrp').value) || 0),
+          note: document.getElementById('item-note').value.trim(),
+          photo: tempItemPhoto
+        };
+
+        if (id) {
+          const existing = state.items.find(i => i.id === id);
+          if (existing) Object.assign(existing, payload);
+          showToast('Updated ' + payload.name);
+        } else {
+          state.items.unshift({
+            id: 'itm-' + Date.now(),
+            ...payload,
+            soldCount: 0
+          });
+          showToast('Added ' + payload.name + ' to ' + payload.section);
+        }
+
+        saveState();
+        document.getElementById('modal-item').classList.add('hidden');
+        render();
+      });
+
+      // Transit Modal Open/Close/Submit
+      document.getElementById('btn-open-add-transit').addEventListener('click', () => {
+        document.getElementById('form-transit').reset();
+        document.getElementById('transit-color-hex').value = '#BE4322';
+        tempTransitPhoto = '';
+        updatePhotoPreview('transit-photo-preview', 'btn-remove-transit-photo', '');
+        document.getElementById('modal-transit').classList.remove('hidden');
+      });
+      ['btn-close-transit-modal', 'btn-cancel-transit-modal'].forEach(id => {
+        document.getElementById(id).addEventListener('click', () => {
+          document.getElementById('modal-transit').classList.add('hidden');
+        });
+      });
+
+      document.getElementById('form-transit').addEventListener('submit', e => {
+        e.preventDefault();
+        const tr = {
+          id: 'tr-' + Date.now(),
+          section: document.getElementById('transit-section').value,
+          name: document.getElementById('transit-name').value.trim(),
+          colorName: document.getElementById('transit-color-name').value.trim(),
+          colorHex: document.getElementById('transit-color-hex').value,
+          size: document.getElementById('transit-size').value,
+          qty: Math.max(1, parseInt(document.getElementById('transit-qty').value, 10) || 1),
+          mrp: Math.max(0, parseFloat(document.getElementById('transit-mrp').value) || 0),
+          eta: document.getElementById('transit-eta').value.trim(),
+          photo: tempTransitPhoto
+        };
+        state.onTheWay.unshift(tr);
+        saveState();
+        document.getElementById('modal-transit').classList.add('hidden');
+        currentView = 'on-the-way';
+        render();
+        showToast('Added ' + tr.name + ' to On the Way');
+      });
+
+      // Confirm Modal
+      document.getElementById('btn-confirm-cancel').addEventListener('click', () => {
+        pendingConfirmAction = null;
+        document.getElementById('modal-confirm').classList.add('hidden');
+      });
+      document.getElementById('btn-confirm-ok').addEventListener('click', () => {
+        if (pendingConfirmAction) pendingConfirmAction();
+        pendingConfirmAction = null;
+        document.getElementById('modal-confirm').classList.add('hidden');
+      });
+
+      // Export & Import JSON Backup
+      document.getElementById('btn-export-data').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'inventory-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('Backup exported');
+      });
+
+      document.getElementById('btn-import-trigger').addEventListener('click', () => {
+        document.getElementById('input-import-file').click();
+      });
+      document.getElementById('input-import-file').addEventListener('change', e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (parsed && Array.isArray(parsed.items) && Array.isArray(parsed.onTheWay)) {
+              state = parsed;
+              saveState();
+              render();
+              showToast('Backup restored successfully');
+            } else {
+              showToast('Invalid backup file format');
+            }
+          } catch (err) {
+            showToast('Could not read backup file');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      // Google Drive Sync UI & API Helpers
+      function setDriveUI(status, message, meta) {
+        driveStatus = status;
+        const dotColor = status === 'synced'
+          ? 'bg-emerald-500'
+          : status === 'syncing'
+            ? 'bg-amber-400 animate-pulse'
+            : status === 'error'
+              ? 'bg-[#BE4322]'
+              : 'bg-[#A2A4A9]';
+
+        ['header-drive-dot', 'sidebar-drive-dot', 'modal-drive-dot'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.className = 'w-2 h-2 rounded-full shrink-0 ' + dotColor;
+        });
+
+        const statusEl = document.getElementById('modal-drive-status');
+        const metaEl = document.getElementById('modal-drive-meta');
+        if (statusEl && message) statusEl.textContent = message;
+        if (metaEl && meta !== undefined) metaEl.textContent = meta;
+
+        const isConnected = Boolean(driveAccessToken);
+        document.getElementById('btn-drive-connect').classList.toggle('hidden', isConnected);
+        document.getElementById('drive-sync-actions').classList.toggle('hidden', !isConnected);
+        document.getElementById('btn-drive-disconnect').classList.toggle('hidden', !isConnected);
+      }
+
+      function scheduleDriveSync() {
+        if (!driveAccessToken || !driveCfg.autoSync) return;
+        clearTimeout(driveSyncTimer);
+        setDriveUI('syncing', 'Syncing to Google Drive…', 'Uploading latest changes');
+        driveSyncTimer = setTimeout(() => {
+          pushToDrive(true);
+        }, 1200);
+      }
+
+      async function findDriveFileId() {
+        try {
+          const q = encodeURIComponent(`name='${DRIVE_FILE_NAME}' and trashed=false`);
+          const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&spaces=drive`, {
+            headers: { Authorization: 'Bearer ' + driveAccessToken }
+          });
+          if (!res.ok) throw new Error('Drive search failed (' + res.status + ')');
+          const data = await res.json();
+          return (data.files && data.files.length > 0) ? data.files[0].id : '';
+        } catch (err) {
+          throw new Error(err.message || 'Drive connection failed');
+        }
+      }
+
+      async function pullFromDrive(silent) {
+        if (!driveAccessToken) {
+          showToast('Connect Google Drive first');
+          return;
+        }
+        try {
+          setDriveUI('syncing', 'Pulling from Google Drive…', 'Checking ' + DRIVE_FILE_NAME);
+          const fileId = driveCfg.fileId || await findDriveFileId();
+          if (!fileId) {
+            await pushToDrive(false);
+            return;
+          }
+          driveCfg.fileId = fileId;
+          saveDriveCfg();
+
+          const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`, {
+            headers: { Authorization: 'Bearer ' + driveAccessToken }
+          });
+          if (!res.ok) throw new Error('Download failed (' + res.status + ')');
+          const parsed = await res.json();
+          if (parsed && Array.isArray(parsed.items) && Array.isArray(parsed.onTheWay)) {
+            state = parsed;
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+            render();
+            const ts = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            driveCfg.lastSync = ts;
+            saveDriveCfg();
+            setDriveUI('synced', 'Synced with Google Drive', 'Last synced at ' + ts);
+            if (!silent) showToast('Loaded latest inventory from Google Drive');
+          } else {
+            throw new Error('Unexpected file format in Drive');
+          }
+        } catch (err) {
+          setDriveUI('error', 'Sync error', err.message || 'Could not read from Drive');
+          showToast('Drive pull failed: ' + (err.message || 'Error'));
+        }
+      }
+
+      async function pushToDrive(silent) {
+        if (!driveAccessToken) {
+          showToast('Connect Google Drive first');
+          return;
+        }
+        try {
+          setDriveUI('syncing', 'Saving to Google Drive…', 'Updating ' + DRIVE_FILE_NAME);
+          const jsonBody = JSON.stringify(state);
+          let fileId = driveCfg.fileId;
+
+          if (!fileId) {
+            fileId = await findDriveFileId();
+          }
+
+          let res;
+          if (fileId) {
+            res = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(fileId)}?uploadType=media`, {
+              method: 'PATCH',
+              headers: {
+                Authorization: 'Bearer ' + driveAccessToken,
+                'Content-Type': 'application/json'
+              },
+              body: jsonBody
+            });
+          } else {
+            const boundary = 'inventory_sync_boundary';
+            const metadata = JSON.stringify({ name: DRIVE_FILE_NAME, mimeType: 'application/json' });
+            const multipartBody =
+              `--${boundary}
+Content-Type: application/json; charset=UTF-8
+
+${metadata}
+` +
+              `--${boundary}
+Content-Type: application/json
+
+${jsonBody}
+` +
+              `--${boundary}--`;
+            res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
+              method: 'POST',
+              headers: {
+                Authorization: 'Bearer ' + driveAccessToken,
+                'Content-Type': `multipart/related; boundary=${boundary}`
+              },
+              body: multipartBody
+            });
+          }
+
+          if (!res.ok) throw new Error('Upload failed (' + res.status + ')');
+          const out = await res.json().catch(() => ({}));
+          if (out && out.id) driveCfg.fileId = out.id;
+          const ts = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          driveCfg.lastSync = ts;
+          saveDriveCfg();
+          setDriveUI('synced', 'Synced with Google Drive', 'Last saved at ' + ts);
+          if (!silent) showToast('Saved inventory to Google Drive');
+        } catch (err) {
+          setDriveUI('error', 'Sync error', err.message || 'Could not save to Drive');
+          showToast('Drive save failed: ' + (err.message || 'Error'));
+        }
+      }
+
+      function openDriveModal() {
+        document.getElementById('drive-client-id').value = driveCfg.clientId || '';
+        document.getElementById('drive-autosync').checked = driveCfg.autoSync !== false;
+        if (driveAccessToken) {
+          setDriveUI(driveStatus === 'error' ? 'error' : 'synced',
+            driveStatus === 'error' ? 'Sync error' : 'Connected to Google Drive',
+            driveCfg.lastSync ? 'Last synced at ' + driveCfg.lastSync : 'Ready to sync');
+        } else {
+          setDriveUI('idle', 'Not connected', 'Data is currently saved only on this device');
+        }
+        document.getElementById('modal-drive').classList.remove('hidden');
+      }
+
+      document.getElementById('btn-header-drive').addEventListener('click', openDriveModal);
+      document.getElementById('btn-sidebar-drive').addEventListener('click', openDriveModal);
+      document.getElementById('btn-close-drive-modal').addEventListener('click', () => {
+        document.getElementById('modal-drive').classList.add('hidden');
+      });
+
+      document.getElementById('drive-client-id').addEventListener('change', e => {
+        driveCfg.clientId = e.target.value.trim();
+        saveDriveCfg();
+      });
+      document.getElementById('drive-autosync').addEventListener('change', e => {
+        driveCfg.autoSync = e.target.checked;
+        saveDriveCfg();
+      });
+
+      document.getElementById('btn-drive-connect').addEventListener('click', () => {
+        const clientId = document.getElementById('drive-client-id').value.trim();
+        if (!clientId) {
+          setDriveUI('error', 'Client ID required', 'Paste your Google OAuth Client ID above');
+          showToast('Paste your Google OAuth Client ID first');
+          return;
+        }
+        driveCfg.clientId = clientId;
+        saveDriveCfg();
+
+        if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
+          setDriveUI('error', 'Google Sign-In unavailable', 'Open this file from your hosted HTTPS link (not preview)');
+          showToast('Open from an HTTPS link to sign in with Google');
+          return;
+        }
+
+        try {
+          driveTokenClient = window.google.accounts.oauth2.initTokenClient({
+            client_id: clientId,
+            scope: DRIVE_SCOPE,
+            callback: async (resp) => {
+              if (resp && resp.access_token) {
+                driveAccessToken = resp.access_token;
+                setDriveUI('syncing', 'Connected! Checking Drive…', 'Looking for ' + DRIVE_FILE_NAME);
+                await pullFromDrive(false);
+              } else {
+                setDriveUI('error', 'Sign-in cancelled', 'Please try connecting again');
+              }
+            }
+          });
+          driveTokenClient.requestAccessToken({ prompt: 'consent' });
+        } catch (err) {
+          setDriveUI('error', 'Could not start sign-in', err.message || 'Check your Client ID');
+        }
+      });
+
+      document.getElementById('btn-drive-pull').addEventListener('click', () => pullFromDrive(false));
+      document.getElementById('btn-drive-push').addEventListener('click', () => pushToDrive(false));
+      document.getElementById('btn-drive-disconnect').addEventListener('click', () => {
+        if (driveAccessToken && window.google && window.google.accounts && window.google.accounts.oauth2) {
+          try { window.google.accounts.oauth2.revoke(driveAccessToken); } catch (e) {}
+        }
+        driveAccessToken = '';
+        setDriveUI('idle', 'Disconnected', 'Saved locally on this device');
+        showToast('Disconnected from Google Drive');
+      });
+
+      document.getElementById('btn-modal-export').addEventListener('click', () => {
+        document.getElementById('btn-export-data').click();
+      });
+      document.getElementById('btn-modal-import').addEventListener('click', () => {
+        document.getElementById('input-import-file').click();
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>
