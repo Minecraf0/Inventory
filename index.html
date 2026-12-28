@@ -681,8 +681,11 @@
 
       let driveCfg = loadDriveCfg();
       let driveAccessToken = '';
+      let driveTokenExpiry = 0;
       let driveTokenClient = null;
       let driveSyncTimer = null;
+      let drivePollTimer = null;
+      let driveLastModified = '';
       let driveStatus = 'idle'; // idle | syncing | synced | error
 
       function loadDriveCfg() {
@@ -690,8 +693,17 @@
           const raw = localStorage.getItem(DRIVE_CFG_KEY);
           if (raw) return JSON.parse(raw);
         } catch (e) {}
-        return { clientId: '', fileId: '', autoSync: true, lastSync: '' };
+        return { clientId: '', fileId: '', autoSync: true, lastSync: '', accessToken: '', tokenExpiry: 0, lastModified: '' };
       }
+
+      function restoreDriveToken() {
+        if (driveCfg.accessToken && driveCfg.tokenExpiry && Date.now() < driveCfg.tokenExpiry - 30000) {
+          driveAccessToken = driveCfg.accessToken;
+          driveTokenExpiry = driveCfg.tokenExpiry;
+          driveLastModified = driveCfg.lastModified || '';
+        }
+      }
+      restoreDriveToken();
 
       function saveDriveCfg() {
         try {
@@ -1771,38 +1783,129 @@
         }, 1200);
       }
 
-      async function findDriveFileId() {
+      function persistTokenResponse(resp) {
+        driveAccessToken = resp.access_token;
+        const ttlSec = Number(resp.expires_in) || 3500;
+        driveTokenExpiry = Date.now() + ttlSec * 1000;
+        driveCfg.accessToken = driveAccessToken;
+        driveCfg.tokenExpiry = driveTokenExpiry;
+        saveDriveCfg();
+      }
+
+      function clearDriveToken() {
+        driveAccessToken = '';
+        driveTokenExpiry = 0;
+        driveCfg.accessToken = '';
+        driveCfg.tokenExpiry = 0;
+        saveDriveCfg();
+      }
+
+      function ensureTokenClient(onReady) {
+        if (!driveCfg.clientId) return false;
+        if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) return false;
+        if (!driveTokenClient) {
+          driveTokenClient = window.google.accounts.oauth2.initTokenClient({
+            client_id: driveCfg.clientId,
+            scope: DRIVE_SCOPE,
+            callback: async (resp) => {
+              if (resp && resp.access_token) {
+                persistTokenResponse(resp);
+                startDriveAutoPoll();
+                if (typeof onReady === 'function') onReady();
+                else await pullFromDrive(false);
+              } else {
+                setDriveUI('error', 'Sign-in cancelled', 'Tap Connect Google Drive to try again');
+              }
+            }
+          });
+        }
+        return true;
+      }
+
+      function trySilentRefresh() {
+        if (!driveCfg.clientId || !driveCfg.autoSync) return;
+        if (ensureTokenClient(() => checkDriveForUpdates())) {
+          try {
+            driveTokenClient.requestAccessToken({ prompt: '' });
+          } catch (e) {}
+        }
+      }
+
+      async function findDriveFileMeta() {
         try {
           const q = encodeURIComponent(`name='${DRIVE_FILE_NAME}' and trashed=false`);
           const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&spaces=drive`, {
             headers: { Authorization: 'Bearer ' + driveAccessToken }
           });
+          if (res.status === 401) {
+            clearDriveToken();
+            trySilentRefresh();
+            throw new Error('Refreshing sign-in…');
+          }
           if (!res.ok) throw new Error('Drive search failed (' + res.status + ')');
           const data = await res.json();
-          return (data.files && data.files.length > 0) ? data.files[0].id : '';
+          return (data.files && data.files.length > 0) ? data.files[0] : null;
         } catch (err) {
           throw new Error(err.message || 'Drive connection failed');
         }
       }
 
-      async function pullFromDrive(silent) {
+      async function checkDriveForUpdates() {
+        if (!driveAccessToken || !driveCfg.autoSync) return;
+        // Skip while local edits are waiting to upload or a form modal is open
+        if (driveSyncTimer) return;
+        if (!document.getElementById('modal-item').classList.contains('hidden')) return;
+        if (!document.getElementById('modal-transit').classList.contains('hidden')) return;
+
+        try {
+          const meta = await findDriveFileMeta();
+          if (!meta) return;
+          driveCfg.fileId = meta.id;
+          if (meta.modifiedTime && meta.modifiedTime !== driveLastModified) {
+            await pullFromDrive(true, meta.id, meta.modifiedTime);
+          }
+        } catch (err) {
+          // Silent background check
+        }
+      }
+
+      function startDriveAutoPoll() {
+        if (drivePollTimer) clearInterval(drivePollTimer);
+        drivePollTimer = setInterval(() => {
+          if (document.visibilityState === 'visible') {
+            checkDriveForUpdates();
+          }
+        }, 12000);
+      }
+
+      async function pullFromDrive(silent, knownFileId, knownModified) {
         if (!driveAccessToken) {
-          showToast('Connect Google Drive first');
+          if (!silent) showToast('Connect Google Drive first');
           return;
         }
         try {
-          setDriveUI('syncing', 'Pulling from Google Drive…', 'Checking ' + DRIVE_FILE_NAME);
-          const fileId = driveCfg.fileId || await findDriveFileId();
-          if (!fileId) {
-            await pushToDrive(false);
-            return;
+          if (!silent) setDriveUI('syncing', 'Pulling from Google Drive…', 'Checking ' + DRIVE_FILE_NAME);
+          let fileId = knownFileId || driveCfg.fileId;
+          let modTime = knownModified || '';
+          if (!fileId || !modTime) {
+            const meta = await findDriveFileMeta();
+            if (!meta) {
+              await pushToDrive(silent);
+              return;
+            }
+            fileId = meta.id;
+            modTime = meta.modifiedTime || '';
           }
           driveCfg.fileId = fileId;
-          saveDriveCfg();
 
           const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`, {
             headers: { Authorization: 'Bearer ' + driveAccessToken }
           });
+          if (res.status === 401) {
+            clearDriveToken();
+            trySilentRefresh();
+            return;
+          }
           if (!res.ok) throw new Error('Download failed (' + res.status + ')');
           const parsed = await res.json();
           if (parsed && Array.isArray(parsed.items) && Array.isArray(parsed.onTheWay)) {
@@ -1810,22 +1913,27 @@
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
             render();
             const ts = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            driveLastModified = modTime;
+            driveCfg.lastModified = modTime;
             driveCfg.lastSync = ts;
             saveDriveCfg();
-            setDriveUI('synced', 'Synced with Google Drive', 'Last synced at ' + ts);
+            setDriveUI('synced', 'Synced with Google Drive', 'Auto-sync active • ' + ts);
             if (!silent) showToast('Loaded latest inventory from Google Drive');
           } else {
             throw new Error('Unexpected file format in Drive');
           }
         } catch (err) {
-          setDriveUI('error', 'Sync error', err.message || 'Could not read from Drive');
-          showToast('Drive pull failed: ' + (err.message || 'Error'));
+          if (!silent) {
+            setDriveUI('error', 'Sync error', err.message || 'Could not read from Drive');
+            showToast('Drive pull failed: ' + (err.message || 'Error'));
+          }
         }
       }
 
       async function pushToDrive(silent) {
+        driveSyncTimer = null;
         if (!driveAccessToken) {
-          showToast('Connect Google Drive first');
+          if (!silent) showToast('Connect Google Drive first');
           return;
         }
         try {
@@ -1834,12 +1942,13 @@
           let fileId = driveCfg.fileId;
 
           if (!fileId) {
-            fileId = await findDriveFileId();
+            const meta = await findDriveFileMeta();
+            fileId = meta ? meta.id : '';
           }
 
           let res;
           if (fileId) {
-            res = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(fileId)}?uploadType=media`, {
+            res = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(fileId)}?uploadType=media&fields=id,modifiedTime`, {
               method: 'PATCH',
               headers: {
                 Authorization: 'Bearer ' + driveAccessToken,
@@ -1862,7 +1971,7 @@ Content-Type: application/json
 ${jsonBody}
 ` +
               `--${boundary}--`;
-            res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
+            res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,modifiedTime', {
               method: 'POST',
               headers: {
                 Authorization: 'Bearer ' + driveAccessToken,
@@ -1872,17 +1981,27 @@ ${jsonBody}
             });
           }
 
+          if (res.status === 401) {
+            clearDriveToken();
+            trySilentRefresh();
+            setDriveUI('error', 'Session expired', 'Reconnect Google Drive to continue');
+            return;
+          }
           if (!res.ok) throw new Error('Upload failed (' + res.status + ')');
           const out = await res.json().catch(() => ({}));
           if (out && out.id) driveCfg.fileId = out.id;
+          if (out && out.modifiedTime) {
+            driveLastModified = out.modifiedTime;
+            driveCfg.lastModified = out.modifiedTime;
+          }
           const ts = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
           driveCfg.lastSync = ts;
           saveDriveCfg();
-          setDriveUI('synced', 'Synced with Google Drive', 'Last saved at ' + ts);
+          setDriveUI('synced', 'Synced with Google Drive', 'Auto-sync active • ' + ts);
           if (!silent) showToast('Saved inventory to Google Drive');
         } catch (err) {
           setDriveUI('error', 'Sync error', err.message || 'Could not save to Drive');
-          showToast('Drive save failed: ' + (err.message || 'Error'));
+          if (!silent) showToast('Drive save failed: ' + (err.message || 'Error'));
         }
       }
 
@@ -1936,7 +2055,8 @@ ${jsonBody}
             scope: DRIVE_SCOPE,
             callback: async (resp) => {
               if (resp && resp.access_token) {
-                driveAccessToken = resp.access_token;
+                persistTokenResponse(resp);
+                startDriveAutoPoll();
                 setDriveUI('syncing', 'Connected! Checking Drive…', 'Looking for ' + DRIVE_FILE_NAME);
                 await pullFromDrive(false);
               } else {
@@ -1944,7 +2064,7 @@ ${jsonBody}
               }
             }
           });
-          driveTokenClient.requestAccessToken({ prompt: 'consent' });
+          driveTokenClient.requestAccessToken({ prompt: driveCfg.fileId ? '' : 'consent' });
         } catch (err) {
           setDriveUI('error', 'Could not start sign-in', err.message || 'Check your Client ID');
         }
@@ -1956,7 +2076,8 @@ ${jsonBody}
         if (driveAccessToken && window.google && window.google.accounts && window.google.accounts.oauth2) {
           try { window.google.accounts.oauth2.revoke(driveAccessToken); } catch (e) {}
         }
-        driveAccessToken = '';
+        clearDriveToken();
+        if (drivePollTimer) { clearInterval(drivePollTimer); drivePollTimer = null; }
         setDriveUI('idle', 'Disconnected', 'Saved locally on this device');
         showToast('Disconnected from Google Drive');
       });
@@ -1967,6 +2088,24 @@ ${jsonBody}
       document.getElementById('btn-modal-import').addEventListener('click', () => {
         document.getElementById('input-import-file').click();
       });
+
+      // Auto-sync when reopening tab / unlocking phone
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && driveAccessToken) {
+          checkDriveForUpdates();
+        }
+      });
+      window.addEventListener('focus', () => {
+        if (driveAccessToken) {
+          checkDriveForUpdates();
+        }
+      });
+
+      if (driveAccessToken) {
+        setDriveUI('synced', 'Synced with Google Drive', driveCfg.lastSync ? 'Auto-sync active • ' + driveCfg.lastSync : 'Auto-sync active');
+        startDriveAutoPoll();
+        setTimeout(() => checkDriveForUpdates(), 800);
+      }
 
       render();
     })();
