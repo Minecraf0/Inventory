@@ -172,6 +172,13 @@
               </span>
               <span id="count-Jackets" class="text-xs text-[#7B7A74] font-semibold">0</span>
             </button>
+            <button type="button" data-nav="Pants" class="nav-pill w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-[#5E5C5E]">
+              <span class="flex items-center gap-2.5">
+                <span class="w-2 h-2 rounded-full bg-[#5E5C5E]"></span>
+                Pants
+              </span>
+              <span id="count-Pants" class="text-xs text-[#7B7A74] font-semibold">0</span>
+            </button>
             <button type="button" data-nav="Gloves" class="nav-pill w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-[#5E5C5E]">
               <span class="flex items-center gap-2.5">
                 <span class="w-2 h-2 rounded-full bg-[#BE4322]"></span>
@@ -236,7 +243,7 @@
               <input
                 type="text"
                 id="global-search"
-                placeholder="Search across all sections (helmet, jacket, color, size 5XL, brand...)"
+                placeholder="Search across all sections (helmet, jacket, pants, color, size 5XL...)"
                 class="w-full pl-10 pr-9 py-2.5 bg-white border border-[#DDE2E8] focus:border-[#161617] focus:outline-none rounded-xl text-sm text-[#161617] placeholder:text-[#A2A4A9] shadow-sm transition-colors"
               />
               <button type="button" id="btn-clear-search" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[#EEF0F3] hover:bg-[#DDE2E8] text-[#5E5C5E] flex items-center justify-center text-xs font-bold">
@@ -268,6 +275,7 @@
             <button type="button" data-nav="all" class="nav-pill active whitespace-nowrap px-3.5 py-1.5 rounded-full text-xs font-semibold">All</button>
             <button type="button" data-nav="Helmets" class="nav-pill whitespace-nowrap px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-[#5E5C5E] border border-[#E2E6EC]">Helmets</button>
             <button type="button" data-nav="Jackets" class="nav-pill whitespace-nowrap px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-[#5E5C5E] border border-[#E2E6EC]">Jackets</button>
+            <button type="button" data-nav="Pants" class="nav-pill whitespace-nowrap px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-[#5E5C5E] border border-[#E2E6EC]">Pants</button>
             <button type="button" data-nav="Gloves" class="nav-pill whitespace-nowrap px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-[#5E5C5E] border border-[#E2E6EC]">Gloves</button>
             <button type="button" data-nav="Boots" class="nav-pill whitespace-nowrap px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-[#5E5C5E] border border-[#E2E6EC]">Boots</button>
             <button type="button" data-nav="Other Accessories" class="nav-pill whitespace-nowrap px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-[#5E5C5E] border border-[#E2E6EC]">Other Accessories</button>
@@ -422,6 +430,7 @@
             <select id="item-section" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#EEF0F3]/60 border border-[#DDE2E8] focus:bg-white focus:border-[#161617] focus:outline-none text-sm font-medium text-[#161617]">
               <option value="Helmets">Helmets</option>
               <option value="Jackets">Jackets</option>
+              <option value="Pants">Pants</option>
               <option value="Gloves">Gloves</option>
               <option value="Boots">Boots</option>
               <option value="Other Accessories">Other Accessories</option>
@@ -521,6 +530,7 @@
             <select id="transit-section" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#EEF0F3]/60 border border-[#DDE2E8] focus:bg-white focus:border-[#161617] focus:outline-none text-sm font-medium text-[#161617]">
               <option value="Helmets">Helmets</option>
               <option value="Jackets">Jackets</option>
+              <option value="Pants">Pants</option>
               <option value="Gloves">Gloves</option>
               <option value="Boots">Boots</option>
               <option value="Other Accessories">Other Accessories</option>
@@ -677,7 +687,7 @@
       const DRIVE_CFG_KEY = 'inventory_gdrive_cfg_v1';
       const DRIVE_FILE_NAME = 'inventory-cloud-sync.json';
       const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
-      const SECTIONS = ['Helmets', 'Jackets', 'Gloves', 'Boots', 'Other Accessories'];
+      const SECTIONS = ['Helmets', 'Jackets', 'Pants', 'Gloves', 'Boots', 'Other Accessories'];
 
       let driveCfg = loadDriveCfg();
       let driveAccessToken = '';
@@ -914,6 +924,8 @@
             return '<svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3a9 9 0 0 0-9 9v3a2 2 0 0 0 2 2h2v-4H5.2A7 7 0 0 1 12 5a7 7 0 0 1 6.8 8H17v4h2a2 2 0 0 0 2-2v-3a9 9 0 0 0-9-9Z"/><path d="M9 17v1a3 3 0 0 0 6 0v-1"/></svg>';
           case 'Jackets':
             return '<svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23Z"/></svg>';
+          case 'Pants':
+            return '<svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l1 18h-4.5L12 10l-2.5 11H5L6 3Z"/><path d="M6 7h12"/></svg>';
           case 'Gloves':
             return '<svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M18 11V6a2 2 0 0 0-4 0v4"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M6 14v-1a2 2 0 0 0-4 0v3a6 6 0 0 0 6 6h4a6 6 0 0 0 6-6v-5a2 2 0 0 0-4 0"/></svg>';
           case 'Boots':
@@ -1354,13 +1366,13 @@
 
           const totalAvailableMatches = matches.filter(i => i.qty > 0).reduce((s, i) => s + i.qty, 0);
           viewTitle.textContent = `Search Results for "${searchQuery.trim()}"`;
-          viewSubtitle.textContent = `Searched all 5 sections • ${matches.length} matching item(s) • ${totalAvailableMatches} unit(s) available`;
+          viewSubtitle.textContent = `Searched all 6 sections • ${matches.length} matching item(s) • ${totalAvailableMatches} unit(s) available`;
 
           if (matches.length === 0) {
             mainView.innerHTML = `
               <div class="shelf-card p-8 text-center space-y-2">
                 <h3 class="text-sm font-bold text-[#161617]">No matching gear found</h3>
-                <p class="text-xs text-[#7B7A74]">No items in Helmets, Jackets, Gloves, Boots, or Other Accessories matched "${escapeHTML(searchQuery.trim())}".</p>
+                <p class="text-xs text-[#7B7A74]">No items in Helmets, Jackets, Pants, Gloves, Boots, or Other Accessories matched "${escapeHTML(searchQuery.trim())}".</p>
               </div>
             `;
             return;
@@ -1454,7 +1466,7 @@
 
         if (currentView === 'all') {
           viewTitle.textContent = 'All Inventory';
-          viewSubtitle.textContent = 'Organized across Helmets, Jackets, Gloves, Boots, and Other Accessories.';
+          viewSubtitle.textContent = 'Organized across Helmets, Jackets, Pants, Gloves, Boots, and Other Accessories.';
 
           const sectionsHtml = SECTIONS.map(sec => {
             const secItems = state.items.filter(i => i.section === sec && filterItem(i));
